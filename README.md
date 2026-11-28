@@ -359,7 +359,9 @@ _Non-breaking changes:_
     * Convert `rel_urls` with `rel` `alternate` or `canonical` and known types to [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls` ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
 * `nostr`:
   * Convert [NIP-48](https://nips.nostr.com/48) `proxy` tags to/from AS1 `canonical` [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls`, with `mimeType` from the tag's protocol ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
-  * `from_as1`: profile `website` is now always a string URL, never a link object.
+  * `from_as1`:
+    * Profile `website` is now always a string URL, never a link object.
+    * Follows: always leave kind 3 `content` empty, since [NIP-02](https://nips.nostr.com/2) says it's unused.
   * Add new `web_url_to_uri` function that converts web client URLs like `https://njump.me/alice@example.com` to `nostr:` URIs.
 * `farcaster`:
   * `web_url_to_farcaster_uri`: add `remote` kwarg that resolves `farcaster.xyz` cast URLs' shortened hashes to full hashes and FIDs via farcaster.xyz's unofficial client API.

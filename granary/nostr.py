@@ -712,6 +712,8 @@ def from_as1(obj, privkey=None, remote_relay='', proxy_tag=None, multiple=False)
   elif type == 'follow':
     event.update({
       'kind': KIND_CONTACTS,
+      # NIP-02 says content is unused
+      'content': '',
       # https://nips.nostr.com/2
       #
       # Each tag entry should contain the key for the profile, a relay URL where

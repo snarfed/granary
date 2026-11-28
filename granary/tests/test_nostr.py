@@ -782,6 +782,7 @@ class NostrTest(testutil.TestCase):
         {'id': PUBKEY},
         {'id': PUBKEY_URI_2},
       ],
+      'content': 'followed <b>bob</b>',
     }
     expected = {
       'kind': KIND_CONTACTS,
@@ -1411,7 +1412,7 @@ class NostrTest(testutil.TestCase):
     self.assert_equals(event, from_as1(delete))
 
   def test_to_from_as1_followings(self):
-    id = 'd5bb6dd9cdc5e782992f1bfda10b817ff0c949419da9b21addf50095b16dab1a'
+    id = 'de121746610fee4003f17a51c56a8f23057c8a6f0725b7eddcaf37c4e900666d'
     follow = {
       'objectType': 'activity',
       'verb': 'follow',
@@ -1422,13 +1423,12 @@ class NostrTest(testutil.TestCase):
         PUBKEY_URI,
         {'id': PUBKEY_URI, 'displayName': 'bob'},
       ],
-      'content': 'not important',
     }
     event = {
       'kind': KIND_CONTACTS,
       'id': id,
       'pubkey': PUBKEY,
-      'content': 'not important',
+      'content': '',
       'tags': [
         ['p', PUBKEY, '', ''],
         ['p', PUBKEY, '', 'bob'],
