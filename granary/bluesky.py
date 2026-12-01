@@ -1241,7 +1241,6 @@ def _from_as1_post(obj, *, out_type, multiple, actor, summary, blobs, aspects,
       text = content[start:end]
       if util.is_web(text):
         parsed = urlparse(text)
-        assert parsed.netloc
         path = urlunparse(parsed._replace(scheme='', netloc=''))
         short = parsed.netloc + (f'{path[:13]}…' if len(path) > 15 else path)
         content = content[:start] + short + content[end:]

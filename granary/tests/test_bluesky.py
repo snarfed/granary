@@ -1957,6 +1957,26 @@ class BlueskyTest(testutil.TestCase):
       'content': content,
     }))
 
+  def test_from_as1_html_link_url_text_no_host(self):
+    content = 'a <a href="https://example.com/">https:///foo</a> b'
+    self.assert_equals({
+      '$type': 'app.bsky.feed.post',
+      'createdAt': '2022-01-02T03:04:05.000Z',
+      'text': 'a https:///foo b',
+      'fooOriginalText': content,
+      'facets': [{
+        '$type': 'app.bsky.richtext.facet',
+        'features': [{
+          '$type': 'app.bsky.richtext.facet#link',
+          'uri': 'https://example.com/',
+        }],
+        'index': {'byteStart': 2, 'byteEnd': 14},
+      }],
+    }, self.from_as1({
+      'objectType': 'note',
+      'content': content,
+    }))
+
   def test_from_as1_html_markdown_link(self):
     # HTML with a markdown-like structure; we parse the real <a> link correctly
     content = 'foo [http://bar](<a href="http://post">baz</a>) biff'
