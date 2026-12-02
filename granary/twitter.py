@@ -1035,7 +1035,7 @@ class Twitter(source.Source):
       None or CreationResult: None if the url's type and size are valid,
       :class:`CreationResult` with ``abort=True`` otherwise
     """
-    type = resp.headers.get('Content-Type')
+    type = util.content_type(resp)
     if not type:
       type, _ = mimetypes.guess_type(url, strict=False)
     if type and type not in types:

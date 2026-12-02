@@ -687,8 +687,7 @@ def original_post_discovery(
   redirects = {}  # maps final URL to original URL for redirects
   for url in candidates[:max_redirect_fetches]:
     resolved = util.follow_redirects(url, **kwargs)
-    if (resolved.url != url and
-        resolved.headers.get('content-type', '').startswith('text/html')):
+    if resolved.url != url and util.content_type(resolved) == 'text/html':
       redirects[resolved.url] = url
 
   candidates.extend(redirects.keys())

@@ -219,8 +219,7 @@ def _fetch(url, get_fn):
   """
   logger.info(f'fetch {url}')
   resp = get_fn(url)
-  content_type = resp.headers.get('Content-Type', '').split(';')[0].strip()
-  if resp.ok and content_type in CONTENT_TYPES:
+  if resp.ok and util.content_type(resp) in CONTENT_TYPES:
     return resp.json()
 
   return {}

@@ -330,6 +330,7 @@ _Non-breaking changes:_
   * Add new `get_rel_links` function that returns an object's `url`/`urls` links with `rel`s, eg [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
   * `snippet`: add `event` support.
   * `expand_tags`: bug fix, detect plain text @-mentions that are separated from a previous @-mention by a single whitespace or punctuation character.
+  * `original_post_discovery`: match `Content-Type` case-insensitively.
 * `as2`:
   * `from_as1`:
     * Convert `rsvp-interested` to `TentativeAccept`. Previously it had no `type`.
@@ -337,6 +338,7 @@ _Non-breaking changes:_
   * `to_as1`:
     * Add links from `PropertyValue` `attachments` to `urls` along with `url`.
     * Support decimal commas in string `latitude` and `longitude`, eg `52,22977`.
+  * `maybe_hydrate_collection`: match `Content-Type` case-insensitively.
   * Convert [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links, ie `url` `Link`s with `rel` `alternate` or `canonical`, to/from AS1.
   * Convert AS1 `link` attachments to/from [FEP-8967](https://codeberg.org/fediverse/fep/src/branch/main/fep/8967/fep-8967.md) `Link` attachments with `preview` ([bridgy-fed#2286](https://github.com/snarfed/bridgy-fed/issues/2286)).
   * Convert actors' non-standard AS1 `pronouns` field to/from `PropertyValue` attachments named `Pronouns` ([bridgy-fed#2773](https://github.com/snarfed/bridgy-fed/issues/2773)).
@@ -365,6 +367,8 @@ _Non-breaking changes:_
   * Add new `web_url_to_uri` function that converts web client URLs like `https://njump.me/alice@example.com` to `nostr:` URIs.
 * `farcaster`:
   * `web_url_to_farcaster_uri`: add `remote` kwarg that resolves `farcaster.xyz` cast URLs' shortened hashes to full hashes and FIDs via farcaster.xyz's unofficial client API.
+* `twitter`:
+  * `create`, `preview`: allow media URLs whose `Content-Type` has parameters, eg `image/jpeg; charset=binary`.
 
 ### 12.0 - 2026-10-18
 

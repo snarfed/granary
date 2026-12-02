@@ -350,7 +350,7 @@ def scraped(_):
 
   # MIME multipart
   for name, file in request.files.items():
-    type = file.mimetype.split(';')[0]
+    type = file.mimetype
     body = file.read().decode(file.mimetype_params.get('charset') or 'utf-8')
     logger.debug(f'Examining MIME multipart file {name} {file.filename} {type}')
     if body and type in expected_types:
@@ -359,9 +359,7 @@ def scraped(_):
   if not body or type not in expected_types:
     # raw request body
     logger.debug(f'Examining request body, content type {request.content_type}')
-    type = request.content_type
-    if type:
-      type = type.split(';')[0]
+    type = request.mimetype
     body = request.get_data(as_text=True)
 
   if not body or type not in expected_types:

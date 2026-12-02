@@ -365,10 +365,9 @@ class Mastodon(source.Source):
     if fn == util.requests_delete:
       return {}
 
-    content_type = resp.headers.get('Content-Type', '')
-    if content_type.split(';')[0] != 'application/json':
+    if (type := util.content_type(resp)) != 'application/json':
       # Truth Social returns text/plain;charset=UTF-8
-      logging.warning(f'Content-Type {content_type} is not application/json!')
+      logging.warning(f"Content-Type {type} is not application/json!")
 
     try:
       body = resp.json()
