@@ -27,7 +27,7 @@ import requests
 from requests_oauth2client import OAuth2AccessTokenAuth, TokenSerializer
 from webutil import util
 
-from . import as1
+from . import as1, microformats2
 from .as2 import CONTENT_TYPE, QUOTE_RE_SUFFIX
 from .source import (
   creation_result,
@@ -530,7 +530,7 @@ def from_as1_datetime(val):
 def from_as1(obj, out_type=None, blobs=None, aspects=None, client=None,
              original_fields_prefix=None, as_embed=False, raise_=False,
              dynamic_sensitive_labels=False, multiple=False, domain=None,
-             validate=None):
+             validate=None, include_link=None):
   """Converts an AS1 object to a Bluesky object.
 
   Converts to ``record`` types by default, eg ``app.bsky.actor.profile`` or
@@ -587,6 +587,11 @@ def from_as1(obj, out_type=None, blobs=None, aspects=None, client=None,
       valid strong refs. If False, allows generating invalid records. Currently
       only allows replies to non-Bluesky objects, with their ids in the reply
       refs' ``uri`` and no ``cid``.
+    include_link (str): for posts, whether to link to the original post:
+      :const:`INCLUDE_LINK`, :const:`OMIT_LINK`, or :const:`INCLUDE_IF_TRUNCATED`.
+      The link goes in an external embed if possible, otherwise at the end of
+      the text. If None, the default, links to it only if the text is truncated
+      or there's audio or video that we can't embed.
 
   Returns:
     dict or list: ``app.bsky.*`` object, or list of objects if ``multiple`` is True
@@ -657,7 +662,7 @@ def from_as1(obj, out_type=None, blobs=None, aspects=None, client=None,
       out_type=out_type, blobs=blobs, aspects=aspects, client=client,
       original_fields_prefix=original_fields_prefix, as_embed=as_embed,
       raise_=raise_, dynamic_sensitive_labels=dynamic_sensitive_labels,
-      validate=validate)
+      validate=validate, include_link=include_link)
 
   elif type in ('like', 'share') and out_type not in (
       'app.bsky.feed.defs#reasonRepost', 'app.bsky.feed.defs#feedViewPost'):
@@ -1079,7 +1084,7 @@ def _from_as1_actor(obj, *, out_type, multiple, summary, blobs, client,
 
 def _from_as1_post(obj, *, out_type, multiple, actor, summary, blobs, aspects,
                    client, original_fields_prefix, as_embed, raise_,
-                   dynamic_sensitive_labels, validate):
+                   dynamic_sensitive_labels, validate, include_link=None):
   """Converts an AS1 post, eg note or article, to Bluesky and related records.
 
   Helper for :func:`from_as1`. Args are the same as there, except:
@@ -1200,7 +1205,7 @@ def _from_as1_post(obj, *, out_type, multiple, actor, summary, blobs, aspects,
   # the post has those, put the original post link at the end of the text
   # instead, after truncating.
   original_post_embed_name = original_post_text_suffix = None
-  include_link = None
+  text_include_link = OMIT_LINK
   url = as1.get_url(obj) or obj.get('id')
   if url:
     snippet = f'Original post on {util.domain_from_link(url)}'
@@ -1214,10 +1219,11 @@ def _from_as1_post(obj, *, out_type, multiple, actor, summary, blobs, aspects,
       original_post_text_suffix = '[Video] ' + original_post_text_suffix
     original_post_text_suffix = '\n\n' + original_post_text_suffix
 
-    if images or video:
-      include_link = INCLUDE_LINK if has_audio_attachment or video_missing_blob else INCLUDE_IF_TRUNCATED
-    else:
-      include_link = OMIT_LINK  # link will be in the external embed, not text
+    if (images or video) and include_link != OMIT_LINK:
+      text_include_link = (
+        INCLUDE_LINK if (has_audio_attachment or video_missing_blob
+                         or include_link == INCLUDE_LINK)
+        else INCLUDE_IF_TRUNCATED)
 
   # convert text from HTML and truncate
   orig_content = obj.get('content', '')
@@ -1345,24 +1351,32 @@ def _from_as1_post(obj, *, out_type, multiple, actor, summary, blobs, aspects,
   langs = [lang for lang, lang_content in obj.get('contentMap', {}).items()
            if LANG_RE.fullmatch(lang) and lang_content == orig_content]
 
+  # if the post's own link preview has the external embed, put the original
+  # post link in the text instead
+  has_attachment_embed = bool(external_embed)
+  if url and include_link == INCLUDE_LINK and has_attachment_embed:
+    text_include_link = INCLUDE_LINK
+
   # truncate text. if we're including a suffix, ie original post link, link
   # that with a facet
   is_dm = as1.is_dm(obj, actor=actor)
   text = Bluesky('unused').truncate(
-    full_text, original_post_text_suffix, include_link=include_link,
+    full_text, original_post_text_suffix, include_link=text_include_link,
     punctuation=('', ''), type='dm' if is_dm else type, weights=False,
     lang=langs[0] if langs else None)
-  truncated = text != full_text
+  truncated = text.removesuffix(original_post_text_suffix or '') != full_text
 
   facets, standalone_tags = _from_as1_facets(
     tags, obj=obj, full_text=full_text, text=text, truncated=truncated,
     index_offset=index_offset, url=url,
     original_post_text_suffix=original_post_text_suffix, client=client)
 
-  # if we truncated this post's text, override external embed with link to
-  # original post. (if there are images, we added a link in the text instead,
-  # and this won't get used.)
-  if (truncated or has_audio_attachment or video_missing_blob) and url:
+  # if we truncated this post's text, or include_link says to, override external
+  # embed with link to original post. (if there are images, we added a link in
+  # the text instead, and this won't get used.)
+  if url and include_link != OMIT_LINK and (
+      truncated or has_audio_attachment or video_missing_blob
+      or (include_link == INCLUDE_LINK and not has_attachment_embed)):
     external_record_embed = {
       '$type': f'app.bsky.embed.external',
       'external': {
@@ -1606,8 +1620,7 @@ def _from_as1_facets(tags, *, obj, full_text, text, truncated, index_offset, url
 
   facets = []
   standalone_tags = set()
-  if (truncated and original_post_text_suffix
-      and text.endswith(original_post_text_suffix)):
+  if original_post_text_suffix and text.endswith(original_post_text_suffix):
     facets.append({
       '$type': 'app.bsky.richtext.facet',
       'features': [{
@@ -3780,9 +3793,6 @@ class Bluesky(Source):
           error_plain='No content text found.',
           error_html='No content text found.')
 
-    # truncate and ellipsize content if necessary
-    url = obj.get('url')
-
     post_label = f"{self.NAME} {self.TYPE_LABELS['post']}"
 
     if type == 'activity' and verb == 'like':
@@ -3847,15 +3857,18 @@ class Bluesky(Source):
           (type == 'activity' and verb == 'post')):  # probably a bookmark
       # TODO: add bookmarked URL and facet
       # tricky because we only want to do that if it's not truncated away
-      content = self.truncate(content, url, include_link=include_link, type='note')
-      # TODO linkify mentions and hashtags
-      preview_content = util.linkify(content, pretty=True, skip_bare_cc_tlds=True)
-      data = {'status': content}
+      if type == 'activity' and obj.get('content'):
+        # bookmarks have their content in the activity, not the object
+        obj = {'content': obj['content'], **as1.get_object(obj)}
+
+      if (ignore_formatting and (obj_content := obj.get('content'))
+          and not as1.is_html(obj, 'content')):
+        obj['content'] = re.sub(r'\s+', ' ', obj_content)
+
       if update:
         preview_description += '<span class="verb">update</span>:'
       elif is_reply and base_url:
         preview_description += f"<span class=\"verb\">{self.TYPE_LABELS['comment']}</span> to <a href=\"{base_url}\">this {self.TYPE_LABELS['post']}</a>:"
-        data['in_reply_to_id'] = base_id
       else:
         preview_description += f"<span class=\"verb\">{self.TYPE_LABELS['post']}</span>:"
 
@@ -3865,6 +3878,9 @@ class Bluesky(Source):
         logger.warning(f'Found {len(images)} images! Only using the first {max_images}: {images!r}')
 
       if preview:
+        post_atp = from_as1(obj, include_link=include_link, validate=False)
+        preview_content = microformats2.render_content(to_as1(post_atp),
+                                                       white_space_pre=False)
         media_previews = [
           f"<img src=\"{util.get_url(img)}\" alt=\"{util.parse_html(img.get('displayName') or '').get_text(' ', strip=True)}\" />"
           for img in images
@@ -3885,26 +3901,7 @@ class Bluesky(Source):
         except (requests.RequestException, ValueError) as e:
           logger.warning(f'Skipping attachment image for embed thumb: {e}')
         post_atp = from_as1(obj, blobs=blobs, aspects=aspects, client=self,
-                            validate=validate)
-        post_atp['text'] = content
-
-        # facet for link to original post, if any
-        if url:
-          url_index = content.rfind(url)
-          if url_index != -1:
-            byte_start = len(content[:url_index].encode())
-            post_atp.setdefault('facets', []).append({
-              '$type': 'app.bsky.richtext.facet',
-              'features': [{
-                '$type': 'app.bsky.richtext.facet#link',
-                'uri': url,
-              }],
-              'index': {
-                'byteStart': byte_start,
-                'byteEnd': byte_start + len(url.encode()),
-              },
-            })
-
+                            validate=validate, include_link=include_link)
         result = self.write_record(post_atp, rkey=rkey,
                                    validate=validate is not False)
         return creation_result({

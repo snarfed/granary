@@ -322,6 +322,12 @@ _Breaking changes:_
 * `bluesky`:
   * `from_as1`: convert `link` objects to `app.bsky.actor.link` records, not posts.
   * `from_as1`, `Bluesky.create`, `Bluesky.update`: `validate` is now trinary. The new default, `None`, behaves like the old default `True`: no lexicon validation of output records, but strong refs must be valid. `True` now also validates output records against their lexicons and raises `lexrpc.ValidationError` if they're invalid. `False` is unchanged.
+  * `Bluesky.create`/`update` and `preview_create`/`Bluesky.preview_update`: misc behavior and formatting changes:
+    * `include_link` now links to the original post with an external embed, or with `[Original post on ...]` at the end of the text if the post has images, video, or its own link preview, instead of appending ` (URL)`.
+    * Articles become external embeds (aka preview cards).
+    * `summary` becomes a content warning above the content.
+    * HTML is converted to text like `from_as1` does.
+    * Previews now render the post's facets as links.
 
 _Non-breaking changes:_
 
@@ -355,6 +361,7 @@ _Non-breaking changes:_
     * Handle `site.standard.document` records whose `site` is an `at://` URI ([bridgy-fed#2768](https://github.com/snarfed/bridgy-fed/issues/2768)).
   * `from_as1`:
     * Shorten URLs in post text like bsky.app does, eg `https://example.com/a/very/long/path` => `example.com/a/very/long/…` ([bridgy-fed#1228](https://github.com/snarfed/bridgy-fed/issues/1228)).
+    * Add `include_link` kwarg for controlling the link to the original post.
   * Convert [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links to/from the upcoming [`community.lexicon.meta.links`](https://tangled.org/essentialrandom.bsky.social/lexicon-community-lexicons/blob/add-proxy-links/community/lexicon/meta/README.md) field in records. `to_as1` also converts [wafrn](https://wafrn.net/)'s `fediverseId` field ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
 * `microformats2`:
   * `to_as1`:

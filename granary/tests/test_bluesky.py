@@ -46,7 +46,7 @@ from ..bluesky import (
   url_to_did_web,
   web_url_to_at_uri,
 )
-from ..source import ALL, FRIENDS, INCLUDE_LINK, ME, SELF
+from ..source import ALL, FRIENDS, INCLUDE_LINK, ME, OMIT_LINK, SELF
 
 ACTOR_AS = {
   'objectType': 'person',
@@ -1239,6 +1239,104 @@ class BlueskyTest(testutil.TestCase):
       'url': 'http://my.inst/post',
       'content': 'more than ten chars long',
     }))
+
+  @patch.dict(LEXRPC.defs['app.bsky.feed.post']['record']['properties']['text'],
+              maxGraphemes=15)
+  def test_from_as1_post_truncate_omit_link_no_embed(self):
+    self.assert_equals({
+      '$type': 'app.bsky.feed.post',
+      'text': 'more than […]',
+      'fooOriginalText': 'more than ten chars long',
+      'fooOriginalUrl': 'http://my.inst/post',
+      'createdAt': '2022-01-02T03:04:05.000Z',
+    }, self.from_as1({
+      'objectType': 'note',
+      'url': 'http://my.inst/post',
+      'content': 'more than ten chars long',
+    }, include_link=OMIT_LINK))
+
+  def test_from_as1_post_include_link_adds_link_embed(self):
+    self.assert_equals({
+      '$type': 'app.bsky.feed.post',
+      'text': 'short',
+      'fooOriginalText': 'short',
+      'fooOriginalUrl': 'http://my.inst/post',
+      'createdAt': '2022-01-02T03:04:05.000Z',
+      'embed': {
+        '$type': 'app.bsky.embed.external',
+        'external': {
+          '$type': 'app.bsky.embed.external#external',
+          'description': '',
+          'title': 'Original post on my.inst',
+          'uri': 'http://my.inst/post',
+        },
+      },
+    }, self.from_as1({
+      'objectType': 'note',
+      'url': 'http://my.inst/post',
+      'content': 'short',
+    }, include_link=INCLUDE_LINK))
+
+  def test_from_as1_post_with_images_include_link_puts_original_post_link_in_text(self):
+    self.assert_equals({
+      **POST_BSKY_IMAGES,
+      'text': 'hello\n\n[Original post on my.inst]',
+      'fooOriginalText': 'hello',
+      'fooOriginalUrl': 'http://my.inst/post',
+      'facets': [{
+        '$type': 'app.bsky.richtext.facet',
+        'features': [{
+          '$type': 'app.bsky.richtext.facet#link',
+          'uri': 'http://my.inst/post',
+        }],
+        'index': {
+          'byteStart': 5,
+          'byteEnd': 33,
+        },
+      }],
+    }, self.from_as1({
+      **POST_AS_IMAGES['object'],
+      'content': 'hello',
+      'url': 'http://my.inst/post',
+    }, blobs={NEW_BLOB_URL: NEW_BLOB}, include_link=INCLUDE_LINK))
+
+  def test_from_as1_post_with_link_attachment_include_link_puts_original_post_link_in_text(self):
+    self.assert_equals({
+      '$type': 'app.bsky.feed.post',
+      'text': 'hello\n\n[Original post on my.inst]',
+      'fooOriginalText': 'hello',
+      'fooOriginalUrl': 'http://my.inst/post',
+      'createdAt': '2022-01-02T03:04:05.000Z',
+      'embed': {
+        '$type': 'app.bsky.embed.external',
+        'external': {
+          '$type': 'app.bsky.embed.external#external',
+          'description': '',
+          'title': 'a link',
+          'uri': 'http://other/link',
+        },
+      },
+      'facets': [{
+        '$type': 'app.bsky.richtext.facet',
+        'features': [{
+          '$type': 'app.bsky.richtext.facet#link',
+          'uri': 'http://my.inst/post',
+        }],
+        'index': {
+          'byteStart': 5,
+          'byteEnd': 33,
+        },
+      }],
+    }, self.from_as1({
+      'objectType': 'note',
+      'url': 'http://my.inst/post',
+      'content': 'hello',
+      'attachments': [{
+        'objectType': 'link',
+        'url': 'http://other/link',
+        'displayName': 'a link',
+      }],
+    }, include_link=INCLUDE_LINK))
 
   def test_from_as1_post_truncate_full_length(self):
     # check that we use the app.bsky.feed.post limit, not app.bsky.actor.profile's
@@ -7859,6 +7957,14 @@ class BlueskyTest(testutil.TestCase):
         self.assertEqual('<span class="verb">post</span>:', got.description)
         self.assertEqual(expected, got.content)
 
+  def test_preview_post_shortens_link_text(self):
+    got = self.bs.preview_create({
+      'objectType': 'note',
+      'content': 'check <a href="https://example.com/a/long/path/to/a/post">https://example.com/a/long/path/to/a/post</a> #foo',
+      'tags': [{'objectType': 'hashtag', 'displayName': 'foo'}],
+    })
+    self.assertEqual('check <a href="https://example.com/a/long/path/to/a/post">example.com/a/long/path/…</a> <a href="https://bsky.app/search?q=%23foo">#foo</a>', got.content)
+
   @patch.object(util.session, 'post')
   def test_create_post(self, mock_post):
     at_uri = 'at://did:plc:me/app.bsky.feed.post/abc123'
@@ -7878,18 +7984,15 @@ class BlueskyTest(testutil.TestCase):
 
     post_bsky = {
       **POST_BSKY,
-      'text': POST_BSKY['text'] + ' (http://orig)',
-      'facets': [{
-        '$type': 'app.bsky.richtext.facet',
-        'features': [{
-          '$type': 'app.bsky.richtext.facet#link',
+      'embed': {
+        '$type': 'app.bsky.embed.external',
+        'external': {
+          '$type': 'app.bsky.embed.external#external',
+          'description': '',
+          'title': 'Original post on orig',
           'uri': 'http://orig',
-        }],
-        'index': {
-          'byteStart': 18,
-          'byteEnd': 29,
         },
-      }],
+      },
     }
     del post_bsky['fooOriginalText']
     del post_bsky['fooOriginalUrl']
@@ -7898,6 +8001,49 @@ class BlueskyTest(testutil.TestCase):
       'repo': self.bs.did,
       'collection': 'app.bsky.feed.post',
       'record': post_bsky,
+    })
+
+  @patch.object(util.session, 'post', return_value=requests_response({
+    'uri': 'at://did:plc:me/app.bsky.feed.post/abc123',
+    'cid': 'sydddddd',
+  }))
+  def test_create_post_shortens_link_text_facets_after(self, mock_post):
+    # https://github.com/snarfed/bridgy/issues/2256
+    self.bs.create({
+      'objectType': 'note',
+      'content': 'check <a href="https://example.com/a/long/path/to/a/post">https://example.com/a/long/path/to/a/post</a> #foo',
+      'tags': [{'objectType': 'hashtag', 'displayName': 'foo'}],
+    })
+
+    self.assert_call(mock_post, 'com.atproto.repo.createRecord', json={
+      'repo': self.bs.did,
+      'collection': 'app.bsky.feed.post',
+      'record': {
+        '$type': 'app.bsky.feed.post',
+        'text': 'check example.com/a/long/path/… #foo',
+        'createdAt': '2022-01-02T03:04:05.000Z',
+        'facets': [{
+          '$type': 'app.bsky.richtext.facet',
+          'features': [{
+            '$type': 'app.bsky.richtext.facet#tag',
+            'tag': 'foo',
+          }],
+          'index': {
+            'byteStart': 34,
+            'byteEnd': 38,
+          },
+        }, {
+          '$type': 'app.bsky.richtext.facet',
+          'features': [{
+            '$type': 'app.bsky.richtext.facet#link',
+            'uri': 'https://example.com/a/long/path/to/a/post',
+          }],
+          'index': {
+            'byteStart': 6,
+            'byteEnd': 33,
+          },
+        }],
+      },
     })
 
   @patch.object(util.session, 'post')
