@@ -176,7 +176,9 @@ def get_objects(obj, field='object', copy=False):
 def get_owner(obj):
   """Returns an object's author or actor.
 
-  Prefers author, then actor. If that's an object, returns its id, if available.
+  For activities, ie objects with ``objectType: activity`` or a ``verb``, prefers
+  actor, then author. For all other objects, prefers author, then actor. If
+  that's an object, returns its id, if available.
   If neither field exists, but ``obj.objectType`` is in ``ACTOR_TYPES``,
   returns its own id, if available.
 
@@ -194,7 +196,10 @@ def get_owner(obj):
   elif not isinstance(obj, dict):
     raise ValueError(f'{obj} is not a dict')
 
-  ids = get_ids(obj, 'author') or get_ids(obj, 'actor')
+  if obj.get('objectType') == 'activity' or obj.get('verb'):
+    ids = get_ids(obj, 'actor') or get_ids(obj, 'author')
+  else:
+    ids = get_ids(obj, 'author') or get_ids(obj, 'actor')
   if ids:
     return ids[0]
 
