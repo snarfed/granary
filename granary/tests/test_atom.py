@@ -1106,6 +1106,24 @@ going to Homebrew Website Club
       '<thr:in-reply-to ref="the:orig" href="http://orig" type="text/html" />',
       atom.from_as1([activity], {}))
 
+  def test_object_in_reply_to_string(self):
+    got = atom.from_as1([{'object': {
+      'id': 'my:reply',
+      'inReplyTo': 'the:orig',
+    }}], {})
+    self.assert_multiline_in(
+      '<thr:in-reply-to ref="the:orig" href="" type="text/html" />', got)
+    self.assertEqual(1, got.count('<thr:in-reply-to'))
+
+  def test_context_in_reply_to_string(self):
+    got = atom.from_as1([{
+      'context': {'inReplyTo': 'the:orig'},
+      'object': {'id': 'my:reply'},
+    }], {})
+    self.assert_multiline_in(
+      '<thr:in-reply-to ref="the:orig" href="" type="text/html" />', got)
+    self.assertEqual(1, got.count('<thr:in-reply-to'))
+
   def test_author_email(self):
     """inReplyTo should be translated to thr:in-reply-to."""
     activity = {'object': {
