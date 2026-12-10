@@ -350,7 +350,7 @@ _Non-breaking changes:_
   * Convert AS1 `link` attachments to/from [FEP-8967](https://codeberg.org/fediverse/fep/src/branch/main/fep/8967/fep-8967.md) `Link` attachments with `preview` ([bridgy-fed#2286](https://github.com/snarfed/bridgy-fed/issues/2286)).
   * Convert actors' non-standard AS1 `pronouns` field to/from `PropertyValue` attachments named `Pronouns` ([bridgy-fed#2773](https://github.com/snarfed/bridgy-fed/issues/2773)).
 * `atom`:
-  * `from_as1`, `activities_to_atom`: bug fix for string `inReplyTo` values, which generated one empty `thr:in-reply-to` element per character.
+  * `from_as1`, `activities_to_atom`: bug fix for string `inReplyTo` values, which generated one empty `thr:in-reply-to` element per character. Also fall back to `id` for `thr:in-reply-to` `href` when there's no `url`.
 * `bluesky`:
   * Convert actors' non-standard AS1 `pronouns` field to/from the `pronouns` field in `app.bsky.actor.profile` records ([bridgy-fed#2773](https://github.com/snarfed/bridgy-fed/issues/2773)).
   * Convert AS1 event `image`s to/from the non-standard `media` field in `community.lexicon.calendar.event` records that Smoke Signal, atmo.rsvp, and others use.

@@ -74,7 +74,7 @@
   <published>{{ base.published }}</published>
   <updated>{{ base.updated or base.published }}</updated>
   {% for orig in as1.get_objects(obj, 'inReplyTo') or as1.get_objects(activity.context, 'inReplyTo') %}
-    <thr:in-reply-to ref="{{ orig.id }}" href="{{ orig.url }}" type="text/html" />
+    <thr:in-reply-to ref="{{ orig.id }}" href="{{ orig.url or orig.id }}" type="text/html" />
   {% endfor %}
   {% set location = obj.location or {} %}
   {% if location.latitude and location.longitude %}
