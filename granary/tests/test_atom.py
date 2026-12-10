@@ -1124,6 +1124,13 @@ going to Homebrew Website Club
       '<thr:in-reply-to ref="the:orig" href="the:orig" type="text/html" />', got)
     self.assertEqual(1, got.count('<thr:in-reply-to'))
 
+  def test_context_string(self):
+    got = atom.from_as1([{
+      'context': 'http://conver/sation',
+      'object': {'id': 'my:post'},
+    }], {})
+    self.assertNotIn('<thr:in-reply-to', got)
+
   def test_author_email(self):
     """inReplyTo should be translated to thr:in-reply-to."""
     activity = {'object': {

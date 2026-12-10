@@ -73,7 +73,7 @@
   {% set base = activity if (activity.verb in VERBS_WITH_OBJECT or as1.object_type(obj) == 'bookmark') else obj %}
   <published>{{ base.published }}</published>
   <updated>{{ base.updated or base.published }}</updated>
-  {% for orig in as1.get_objects(obj, 'inReplyTo') or as1.get_objects(activity.context, 'inReplyTo') %}
+  {% for orig in as1.get_objects(obj, 'inReplyTo') or as1.get_objects(as1.get_object(activity, 'context'), 'inReplyTo') %}
     <thr:in-reply-to ref="{{ orig.id }}" href="{{ orig.url or orig.id }}" type="text/html" />
   {% endfor %}
   {% set location = obj.location or {} %}
