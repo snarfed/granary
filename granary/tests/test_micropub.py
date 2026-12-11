@@ -248,6 +248,89 @@ class MicropubTest(testutil.TestCase):
         'content': 'foo bar',
       })
 
+  def test_update_note(self):
+    self.mock_post.return_value = requests_response('', status=204)
+    result = self.micropub.update({
+      'objectType': 'note',
+      'id': 'http://my/post',
+      'url': 'http://my/post',
+      'author': {'objectType': 'person', 'url': 'http://me/'},
+      'content': 'new text',
+      'image': [{'url': 'http://a/photo'}],
+    })
+
+    self.assert_equals({'id': 'http://my/post', 'url': 'http://my/post'},
+                       result.content, result)
+    self.assertIsNone(result.error_plain)
+    self.assert_post(json={
+      'action': 'update',
+      'url': 'http://my/post',
+      'replace': {
+        'content': ['new text'],
+        'photo': ['http://a/photo'],
+      },
+      'delete': ['video', 'audio'],
+    })
+
+  def test_update_no_media(self):
+    self.mock_post.return_value = requests_response('', status=204)
+    self.micropub.update({
+      'objectType': 'note',
+      'id': 'http://my/post',
+      'content': 'new text',
+    })
+
+    self.assert_post(json={
+      'action': 'update',
+      'url': 'http://my/post',
+      'replace': {'content': ['new text']},
+      'delete': ['photo', 'video', 'audio'],
+    })
+
+  def test_update_url_changed(self):
+    self.mock_post.return_value = requests_response(
+      '', status=201, headers={'Location': 'http://my/new-post'})
+    result = self.micropub.update({
+      'objectType': 'note',
+      'id': 'http://my/post',
+      'content': 'new text',
+    })
+
+    self.assert_equals({'id': 'http://my/new-post', 'url': 'http://my/new-post'},
+                       result.content, result)
+
+  def test_update_no_id(self):
+    result = self.micropub.update({
+      'objectType': 'note',
+      'content': 'new text',
+    })
+
+    self.assertTrue(result.abort)
+    self.assertIsNone(result.content)
+    self.mock_post.assert_not_called()
+
+  def test_update_block_not_implemented(self):
+    with self.assertRaises(NotImplementedError):
+      self.micropub.update({
+        'objectType': 'activity',
+        'verb': 'block',
+        'id': 'http://my/block',
+        'object': 'http://blockee/',
+      })
+
+    self.mock_post.assert_not_called()
+
+  def test_update_error(self):
+    self.mock_post.return_value = requests_response(
+      {'error': 'insufficient_scope'}, status=403)
+
+    with self.assertRaises(HTTPError):
+      self.micropub.update({
+        'objectType': 'note',
+        'id': 'http://my/post',
+        'content': 'new text',
+      })
+
   def test_delete(self):
     self.mock_post.return_value = requests_response('')
     result = self.micropub.delete('http://my/post')

@@ -194,7 +194,7 @@ Protocol buffers and generated code
 ---
 Some formats (currently just Farcaster) use [protocol buffers](https://protobuf.dev/) as their data format, which we vendor into `granary/proto/` and[compile to Python generated code](https://protobuf.dev/reference/python/python-generated/). We also check in the generated code, in `granary/generated/`.
 
-The Farcaster protobufs are from `[farcasterxyz/snapchain:src/proto](https://github.com/farcasterxyz/snapchain/tree/main/src/proto)`. Here are the commands we currently use to copy and compile them:
+The Farcaster protobufs are from `[farcasterxyz/snapchain:proto/definitions](https://github.com/farcasterxyz/snapchain/tree/main/proto/definitions)`. Here are the commands we currently use to copy and compile them:
 
 ```sh
 cd ~/src/granary/granary/proto/farcaster
@@ -369,6 +369,8 @@ _Non-breaking changes:_
 * `microformats2`:
   * `to_as1`:
     * Convert `rel_urls` with `rel` `alternate` or `canonical` and known types to [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls` ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
+* `micropub`:
+  * Add `Micropub.update`.
 * `nostr`:
   * Convert [NIP-48](https://nips.nostr.com/48) `proxy` tags to/from AS1 `canonical` [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls`, with `mimeType` from the tag's protocol ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
   * `from_as1`:
