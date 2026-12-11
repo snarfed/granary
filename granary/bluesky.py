@@ -2537,6 +2537,7 @@ def to_as1(obj, type=None, uri=None, repo_did=None, repo_handle=None,
     ret = {
       'objectType': 'collection',
       'id': uri,
+      'author': repo_did,
       'url': uri_bsky_url,
       'displayName': obj.get('name'),
       'summary': obj.get('description'),

@@ -361,6 +361,7 @@ _Non-breaking changes:_
   * `to_as1`:
     * Stop adding `https://[handle]/` to actor `urls`, since handle domains aren't always web sites ([bridgy-fed#2677](https://github.com/snarfed/bridgy-fed/issues/2677)).
     * Populate `id` and `author` for `site.standard.document` records.
+    * Populate `author` for `app.bsky.graph.list` records.
     * Handle `site.standard.document` records whose `site` is an `at://` URI ([bridgy-fed#2768](https://github.com/snarfed/bridgy-fed/issues/2768)).
   * `from_as1`:
     * Shorten URLs in post text like bsky.app does, eg `https://example.com/a/very/long/path` => `example.com/a/very/long/…` ([bridgy-fed#1228](https://github.com/snarfed/bridgy-fed/issues/1228)).

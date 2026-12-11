@@ -6861,6 +6861,7 @@ class BlueskyTest(testutil.TestCase):
     self.assert_equals({
       'objectType': 'collection',
       'id': 'at://did:fo:o/app.bsky.graph.list/123',
+      'author': 'did:plc:foo',
       'url': 'https://bsky.app/profile/did:fo:o/lists/123',
       'displayName': 'My stuff',
       'summary': 'its gud',
