@@ -875,6 +875,7 @@ class As1Test(testutil.TestCase):
         ('a', {'author': {'url': 'a'}}),
         ('a', {'id': 'a', 'objectType': 'organization'}),
         ('a', {'id': 'a', 'objectType': ['organization', 'place']}),
+        ('a', {'id': 'a', 'objectType': 'group', 'author': 'b'}),
         (None, {'x': 'y', 'objectType': 'organization'}),
         (None, {'verb': 'post', 'object': {}}),
         ('a', {'verb': 'post', 'object': {'author': 'a'}}),
@@ -883,6 +884,31 @@ class As1Test(testutil.TestCase):
     ):
       with self.subTest(obj=obj):
         self.assertEqual(expected, as1.get_owner(obj))
+
+  def test_get_owners(self):
+    with self.assertRaises(ValueError):
+      as1.get_owners('x')
+
+    for expected, obj in (
+        ([], None),
+        ([], {}),
+        ([], {'x': 'y'}),
+        (['a'], {'author': 'a'}),
+        (['a'], {'actor': 'a'}),
+        (['a', 'b'], {'author': 'a', 'actor': 'b'}),
+        (['a', 'b'], {'author': ['a', {'id': 'b'}]}),
+        (['a', 'b', 'c'], {'objectType': 'note', 'author': ['a', 'b'], 'actor': 'c'}),
+        (['b', 'a'], {'objectType': 'activity', 'author': 'a', 'actor': 'b'}),
+        (['b', 'a'], {'verb': 'like', 'author': 'a', 'actor': 'b'}),
+        (['a'], {'id': 'a', 'objectType': 'person'}),
+        (['a', 'b'], {'id': 'a', 'objectType': 'person', 'author': 'b'}),
+        ([], {'x': 'y', 'objectType': 'organization'}),
+        ([], {'verb': 'post', 'object': {}}),
+        (['a', 'b'], {'verb': 'post', 'object': {'author': 'a', 'actor': 'b'}}),
+        (['c'], {'verb': 'update', 'actor': 'c', 'object': {'author': 'a'}}),
+    ):
+      with self.subTest(obj=obj):
+        self.assertEqual(expected, as1.get_owners(obj))
 
   def test_targets(self):
     for expected, obj in [

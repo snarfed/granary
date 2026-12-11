@@ -173,17 +173,46 @@ def get_objects(obj, field='object', copy=False):
   return objs
 
 
+def get_owners(obj):
+  """Returns an object's authors and actors, in order of preference.
+
+  * For actors, returns ``id`` and then ``author``.
+  * For objects, returns ``author`` and then ``actor``.
+  * For activities, returns ``actor`` and then ``author``.
+  * For CRUD activities (``post``, ``update``, ``delete``), if the outer activity has
+    no owners, falls back to the inner object's owners.
+
+  Args:
+    obj (dict): decoded JSON ActivityStreams object
+
+  Returns:
+    list of str: ids
+  """
+  if not obj:
+    return []
+  elif not isinstance(obj, dict):
+    raise ValueError(f'{obj} is not a dict')
+
+  if object_type(obj) in ACTOR_TYPES:
+    fields = ['id', 'author']
+  elif obj.get('objectType') == 'activity' or obj.get('verb'):
+    fields = ['actor', 'author']
+  else:
+    fields = ['author', 'actor']
+
+  owners = []
+  for field in fields:
+    for id in get_ids(obj, field):
+      util.add(owners, id)
+
+  if not owners and obj.get('verb') in ('post', 'update', 'delete'):
+    return get_owners(get_object(obj))
+
+  return owners
+
+
 def get_owner(obj):
-  """Returns an object's author or actor.
-
-  For activities, ie objects with ``objectType: activity`` or a ``verb``, prefers
-  actor, then author. For all other objects, prefers author, then actor. If
-  that's an object, returns its id, if available.
-  If neither field exists, but ``obj.objectType`` is in ``ACTOR_TYPES``,
-  returns its own id, if available.
-
-  For posts, updates, and deletes, falls back to the inner object's owner if the
-  outer activity has no actor.
+  """Returns an object's first owner, from :func:`get_owners`.
 
   Args:
     obj (dict): decoded JSON ActivityStreams object
@@ -191,25 +220,8 @@ def get_owner(obj):
   Returns:
     str:
   """
-  if not obj:
-    return None
-  elif not isinstance(obj, dict):
-    raise ValueError(f'{obj} is not a dict')
-
-  if obj.get('objectType') == 'activity' or obj.get('verb'):
-    ids = get_ids(obj, 'actor') or get_ids(obj, 'author')
-  else:
-    ids = get_ids(obj, 'author') or get_ids(obj, 'actor')
-  if ids:
-    return ids[0]
-
-  if object_type(obj) in ACTOR_TYPES:
-    ids = util.get_list(obj, 'id')
-    if ids:
-      return ids[0]
-
-  if obj.get('verb') in ('post', 'update', 'delete'):
-    return get_owner(get_object(obj))
+  if owners := get_owners(obj):
+    return owners[0]
 
 
 def get_url(obj):
