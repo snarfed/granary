@@ -172,7 +172,9 @@ def id_for(event):
     event['kind'],
     event['tags'],
     event['content'],
-  ], ensure_ascii=False).encode()).hexdigest()
+    # always pass separators explicitly to make sure we serialize the same ways
+    # and generate the same ids regardless of which JSON module we're using
+  ], ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
 def uri_for(event):

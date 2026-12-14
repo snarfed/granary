@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import copy
 from datetime import timedelta
+import json
 import logging
 import secrets
 from threading import Semaphore
@@ -171,6 +172,16 @@ class NostrTest(testutil.TestCase):
 
     event['sig'] = 'foo'
     self.assertEqual(id, id_for(event))
+
+  @patch.object(util, 'ujson', None)
+  @patch.object(util, 'json', json)
+  def test_id_for_without_ujson(self):
+    self.assertEqual('9adfa2330b391539f46548ff2e088ea964a2f7374898c7335a86e914cbf2e769', id_for({
+        'pubkey': 'fed987',
+        'created_at': NOW_TS,
+        'kind': KIND_NOTE,
+        'content': 'My plain text',
+    }))
 
   def test_uri_for(self):
     self.assertEqual(URI, uri_for({'kind': KIND_NOTE, 'id': ID}))

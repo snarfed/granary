@@ -379,6 +379,7 @@ _Non-breaking changes:_
     * Profile `website` is now always a string URL, never a link object.
     * Follows: always leave kind 3 `content` empty, since [NIP-02](https://nips.nostr.com/2) says it's unused.
   * Add new `web_url_to_uri` function that converts web client URLs like `https://njump.me/alice@example.com` to `nostr:` URIs.
+  * `id_for`: always serialize events as compact JSON, as [NIP-01](https://nips.nostr.com/1) requires. Previously, event ids depended on the installed JSON module's default separator characters.
 * `farcaster`:
   * `web_url_to_farcaster_uri`: add `remote` kwarg that resolves `farcaster.xyz` cast URLs' shortened hashes to full hashes and FIDs via farcaster.xyz's unofficial client API.
 * `twitter`:
