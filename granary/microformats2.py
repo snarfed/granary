@@ -873,7 +873,7 @@ def _prepare_hentry(obj):
   content_classes = []
   if get_html(prop.get('content')):
     content_classes.append('e-content')
-    if not props.get('name'):
+    if not (props.get('name') or props.get('repost-of') or props.get('like-of')):
       content_classes.append('p-name')
   elif not props.get('name'):
     # if content is empty, set explicit blank name to prevent bad (old)
@@ -1103,6 +1103,7 @@ def _prepare_content(obj, synthesize_content=True, render_attachments=False,
           context.update({
             'name': target.get('displayName', target.get('title', 'a post')),
             'author': object_to_json(author, default_object_type='person'),
+            'text': util.ellipsize(source.html_to_text(target.get('content'))),
           })
       break
     break

@@ -292,9 +292,7 @@ each macro strip whitespace.
              white_space_pre=white_space_pre) }}
 {% elif ctx %}
   {{ ctx.verb }} {{ maybe_linked(ctx.name, ctx.url) }} by {{ hcard(ctx.author) }}
-  {{ content(ctx.target, include_location=include_location,
-             synthesize_content=synthesize_content,
-             white_space_pre=white_space_pre) }}
+  {{ ctx.text }}
 {% endif %}
 {% if c.share_attachments %}
   {{ attachments(c.share_attachments) }}

@@ -370,6 +370,7 @@ _Non-breaking changes:_
     * Add `include_link` kwarg for controlling the link to the original post.
   * Convert [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links to/from the upcoming [`community.lexicon.meta.links`](https://tangled.org/essentialrandom.bsky.social/lexicon-community-lexicons/blob/add-proxy-links/community/lexicon/meta/README.md) field in records. `to_as1` also converts [wafrn](https://wafrn.net/)'s `fediverseId` field ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
 * `microformats2`:
+  * `object_to_html`, `json_to_html`, `activities_to_html`, `render_content`: for shares, likes, and favorites, render the original post's content as truncated plain text, and don't use the content as `p-name` ([bridgy-fed#2801](https://github.com/snarfed/bridgy-fed/issues/2801)).
   * `to_as1`:
     * Convert `rel_urls` with `rel` `alternate` or `canonical` and known types to [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls` ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
 * `micropub`:

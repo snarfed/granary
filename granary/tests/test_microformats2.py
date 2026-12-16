@@ -732,6 +732,61 @@ foo
       },
     }))
 
+  def test_render_content_share_truncates_original_content(self):
+    self.assert_html_equals("""\
+Shared a post by
+<span class="h-card">
+<span class="p-name">Alice</span>
+</span>
+one two three four five six seven eight nine ten eleven twelve thirteen...
+""", microformats2.render_content({
+      'objectType': 'activity',
+      'verb': 'share',
+      'object': {
+        'content': 'one two three <a href="http://link">four</a> five six seven eight nine ten eleven twelve thirteen fourteen fifteen',
+        'author': {'displayName': 'Alice'},
+      },
+    }))
+
+  def test_activities_to_html_repost_no_name(self):
+    self.assert_html_equals("""\
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body class="">
+<article class="h-entry">
+  <span class="p-uid">tag:example.com,2001:repost</span>
+  <div class="e-content">
+    Shared <a href="http://orig">a post</a> by
+    <span class="h-card">
+      <span class="p-name">Alice</span>
+    </span>
+    foo
+  </div>
+  <article class="u-repost-of h-cite">
+    <span class="p-uid"></span>
+    <span class="p-author h-card">
+      <span class="p-name">Alice</span>
+    </span>
+    <a class="u-url" href="http://orig">orig</a>
+    <div class="e-content p-name">
+      foo
+    </div>
+  </article>
+</article>
+</body>
+</html>
+""", microformats2.activities_to_html([{
+      'objectType': 'activity',
+      'verb': 'share',
+      'id': 'tag:example.com,2001:repost',
+      'object': {
+        'url': 'http://orig',
+        'content': 'foo',
+        'author': {'displayName': 'Alice'},
+      },
+    }]))
+
   def test_activities_to_html_escapes_body_class(self):
     self.assert_html_equals("""\
 <!DOCTYPE html>
@@ -1783,7 +1838,7 @@ Shared a post by <span class="h-card">
   <span class="p-author h-card">
     <a class="u-url" href="http://localhost:3000/users/ryan">localhost:3000/users/ryan</a>
   </span>
-  <div class="e-content p-name">
+  <div class="e-content">
   <a href="http://localhost/2017-10-01_mastodon-dev-6">likes this.</a>
   </div>
 <a class="u-like-of" href="http://localhost/2017-10-01_mastodon-dev-6"></a>
