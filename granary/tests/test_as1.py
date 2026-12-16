@@ -955,10 +955,33 @@ class As1Test(testutil.TestCase):
           'id': 'a',
           'object': 'x',
         }),
-        (['y', 'x'], {
+        (['y'], {
           'verb': 'share',
           'id': 'a',
-          'object': {'id': 'y', 'inReplyTo': 'x'},
+          'object': {
+            'id': 'y',
+            'inReplyTo': 'x',
+            'tags': [
+              {'objectType': 'link', 'url': 'z'},
+              {'objectType': 'mention', 'url': 'w'},
+            ],
+            'attachments': [{'objectType': 'note', 'id': 'v'}],
+          },
+        }),
+        (['y'], {
+          'verb': 'like',
+          'id': 'a',
+          'object': {'id': 'y', 'tags': [{'objectType': 'link', 'url': 'z'}]},
+        }),
+        (['b', 'x'], {
+          'verb': 'undo',
+          'id': 'a',
+          'object': {'verb': 'share', 'id': 'b', 'object': 'x'},
+        }),
+        (['b', 'x'], {
+          'verb': 'accept',
+          'id': 'a',
+          'object': {'verb': 'follow', 'id': 'b', 'object': 'x'},
         }),
         (['x', 'y'], {'tags': ['x', 'y']}),
         (['x', 'y'], {'tags': [{'id': 'x'}, {'url': 'y'}]}),

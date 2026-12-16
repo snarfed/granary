@@ -318,6 +318,7 @@ _Breaking changes:_
 * Depend on `pywebutil[html]` instead of `pywebutil[google-cloud,html]`.
 * `as1`:
   * Remove `link` from `POST_TYPES`.
+  * `targets`: for shares, likes, and other non-CRUD activities, don't include the inner object's `inReplyTo`, quoted posts, or tags ([bridgy-fed#2801](https://github.com/snarfed/bridgy-fed/issues/2801)).
   * `get_owner`: for activities, ie objects with `objectType: activity` or a `verb`, prefer `actor` over `author`. Other objects still prefer `author`.
   * `object_urls`, `get_url`: omit [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links unless they're web pages, ie web URLs with `mimeType` `text/html`.
 * `bluesky`:

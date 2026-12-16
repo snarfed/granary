@@ -849,8 +849,14 @@ def targets(obj):
     return []
 
   targets = []
+  objs = [obj]
+  # for shares, likes, etc, the object itself is the target, not the things
+  # it replies to, quotes, or tags
+  outer_verb = obj.get('verb')
+  objs.extend(o for o in get_objects(obj)
+              if outer_verb in CRUD_VERBS or o.get('verb'))
 
-  for o in [obj] + get_objects(obj):
+  for o in objs:
     targets.extend(get_ids(o, 'inReplyTo') + quoted_posts(o))
 
     for tag in get_objects(o, 'tags'):
