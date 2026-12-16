@@ -945,6 +945,36 @@ class NostrTest(testutil.TestCase):
       'url': f'https://njump.me/{bech32_encode("nevent", event["id"])}',
     }, to_as1(event))
 
+  def test_to_as1_note_with_bare_media_urls_in_content(self):
+    self.assert_equals({
+      'objectType': 'note',
+      'id': f'nostr:{ID}',
+      'author': PUBKEY_URI,
+      'content': 'Something to say\nhttp://a/page',
+      'content_is_html': False,
+      'published': NOW_ISO,
+      'image': [{
+        'objectType': 'image',
+        'url': 'http://pic/1.png',
+        'mimeType': 'image/png',
+      }],
+      'attachments': [{
+        'objectType': 'video',
+        'stream': {
+          'url': 'http://a/vidjo.mp4',
+          'mimeType': 'video/mp4',
+        },
+      }],
+      'url': f'https://njump.me/{bech32_encode("note", ID)}',
+    }, to_as1({
+      'kind': KIND_NOTE,
+      'id': ID,
+      'pubkey': PUBKEY,
+      'content': 'http://pic/1.png\n\nSomething to say\nhttp://a/page http://a/vidjo.mp4',
+      'created_at': NOW_TS,
+      'tags': [],
+    }))
+
   def test_to_as1_note_with_imeta_unknown_type(self):
     note = {
       'objectType': 'note',

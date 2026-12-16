@@ -840,6 +840,7 @@ def to_as1(event, id_format='hex', nostr_uri_ids=True):
       obj['id'] = make_id(id, 'note')
 
     alt = None
+    media = []
     for tag in tags:
       type = tag[0]
       if type == 'd' and len(tag) >= 2 and tag[1] and not is_bech32(tag[1]):
@@ -866,34 +867,47 @@ def to_as1(event, id_format='hex', nostr_uri_ids=True):
           parts = val.split(maxsplit=1)
           if len(parts) == 2:
             metas[parts[0]] = parts[1]
-        if url := metas.get('url'):
-          mime = metas.get('m') or mimetypes.guess_type(url, strict=False)[0] or ''
-          type = mime.split('/')[0]
-          if type == 'image':
-            obj['image'].append({
-              'objectType': 'image',
-              'url': url,
-              'mimeType': mime,
-              'displayName': metas.get('alt'),
-            })
-          elif type in ('video', 'audio'):
-            if (duration := metas.get('duration')):
-              duration = int(duration)
-            obj['attachments'].append({
-              'objectType': type,
-              'displayName': metas.get('alt'),
-              'stream': {
-                'url': url,
-                'mimeType': mime,
-                'duration': duration,
-              },
-            })
-            if image := metas.get('image'):
-              obj['image'].append(image)
-          else:
-            continue
-          # remove from text content
-          obj['content'] = obj['content'].replace(url, '').rstrip()
+        if metas.get('url'):
+          media.append(metas)
+
+    # bare media URLs in content without imeta tags. imeta (NIP-92) is optional
+    # and many clients don't add it; they just put the URL in content. clients
+    # have rendered URLs with media file extensions inline since the beginning.
+    imeta_urls = {metas['url'] for metas in media}
+    for url in util.extract_links(obj['content']):
+      if url not in imeta_urls:
+        media.append({'url': url})
+
+    for metas in media:
+      url = metas['url']
+      mime = metas.get('m') or mimetypes.guess_type(url, strict=False)[0] or ''
+      type = mime.split('/')[0]
+      if type == 'image':
+        obj['image'].append({
+          'objectType': 'image',
+          'url': url,
+          'mimeType': mime,
+          'displayName': metas.get('alt'),
+        })
+      elif type in ('video', 'audio'):
+        if (duration := metas.get('duration')):
+          duration = int(duration)
+        obj['attachments'].append({
+          'objectType': type,
+          'displayName': metas.get('alt'),
+          'stream': {
+            'url': url,
+            'mimeType': mime,
+            'duration': duration,
+          },
+        })
+        if image := metas.get('image'):
+          obj['image'].append(image)
+      else:
+        continue
+
+      # remove from text content
+      obj['content'] = obj['content'].replace(url, '').strip()
 
     if alt:
       for att in obj['attachments']:
