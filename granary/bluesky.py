@@ -2583,6 +2583,7 @@ def to_as1(obj, type=None, uri=None, repo_did=None, repo_handle=None,
     # not a real AS1 object, just a stub so that we minimally support these records
     # https://github.com/lexicon-community/lexicon/tree/main/community/lexicon/payments
     ret = {
+      'author': repo_did or uri_repo,
       'monetization': obj.get('address'),
     }
 

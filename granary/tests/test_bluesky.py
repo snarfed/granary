@@ -6973,6 +6973,15 @@ class BlueskyTest(testutil.TestCase):
       'address': 'http://wal/let',
     }))
 
+  def test_to_as1_webMonetization_uri_author(self):
+    self.assert_equals({
+      'author': 'did:plc:alice',
+      'monetization': 'http://wal/let',
+    }, to_as1({
+      '$type': 'community.lexicon.payments.webMonetization',
+      'address': 'http://wal/let',
+    }, uri='at://did:plc:alice/community.lexicon.payments.webMonetization/self'))
+
   def test_to_as1_link(self):
     self.assert_equals({
       'objectType': 'link',
