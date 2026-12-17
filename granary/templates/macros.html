@@ -92,7 +92,7 @@ each macro strip whitespace.
   {% endset %}
   {{ maybe_linked(name|trim, prop.url, 'p-name u-url', 'p-name') }}
 {% elif prop.url %}
-  {{ util.pretty_link(prop.url, attrs={'class': 'u-url'})|safe }}
+  {{ util.pretty_link(prop.url, attrs={'class': 'u-url'}) }}
 {% endif %}
 {{ extra_urls(props) }}
 {% endfilter %}{% endmacro %}
@@ -278,7 +278,7 @@ each macro strip whitespace.
   {{ attachments(c.images) }}
 {% endif %}
 {% if c.bookmark %}
-  Bookmark: {{ util.pretty_link(c.bookmark, attrs={'class': 'u-bookmark-of'})|safe }}
+  Bookmark: {{ util.pretty_link(c.bookmark, attrs={'class': 'u-bookmark-of'}) }}
 {% endif %}
 {% if c.attachments %}
   {{ attachments(c.attachments) }}
