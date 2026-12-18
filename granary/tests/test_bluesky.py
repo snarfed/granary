@@ -3,6 +3,7 @@
 Most tests are via files in testdata/.
 """
 import copy
+import html
 import os
 from io import BytesIO
 from unittest import skip
@@ -8677,7 +8678,7 @@ class BlueskyTest(testutil.TestCase):
     preview = self.bs.preview_create(POST_AS_IMAGES['object'])
     self.assertEqual('<span class="verb">post</span>:', preview.description)
     self.assertEqual(
-      f'My original post<br /><br /><img src="{NEW_BLOB_URL}" alt="my alt text" />',
+      f'My original post<br /><br /><img src="{html.escape(NEW_BLOB_URL)}" alt="my alt text" />',
       preview.content)
 
   def test_preview_with_media_list_object_types(self):
@@ -8692,7 +8693,7 @@ class BlueskyTest(testutil.TestCase):
     })
     self.assertEqual('<span class="verb">post</span>:', preview.description)
     self.assertEqual(
-      f'My original post<br /><br /><img src="{NEW_BLOB_URL}" alt="my alt text" />',
+      f'My original post<br /><br /><img src="{html.escape(NEW_BLOB_URL)}" alt="my alt text" />',
       preview.content)
 
   def test_preview_with_media_sanitizes_html(self):

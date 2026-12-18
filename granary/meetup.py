@@ -4,7 +4,7 @@ import logging
 import re
 import urllib.error, urllib.parse, urllib.request
 
-from markupsafe import escape
+from markupsafe import Markup
 from oauth_dropins import meetup
 from webutil import util
 from webutil.util import json_loads
@@ -35,9 +35,10 @@ class Meetup(source.Source):
       obj (dict): AS1 object with at least url, and optionally also content.
 
     Returns:
-      str: HTML
+      markupsafe.Markup: HTML
     """
-    return f"<span class=\"verb\">RSVP {as1.object_type(obj)[5:]}</span> to <a href=\"{source.Source.base_object(cls, obj)['url']}\">this event</a>."
+    return Markup('<span class="verb">RSVP {rsvp}</span> to <a href="{url}">this event</a>.').format(
+      rsvp=as1.object_type(obj)[5:], url=source.Source.base_object(cls, obj)['url'])
 
   def __init__(self, access_token):
     self.access_token = access_token
@@ -120,7 +121,7 @@ class Meetup(source.Source):
       return self.return_error(f'From Meetup: {code} error: {msg}')
 
   def return_error(self, msg):
-    return source.creation_result(abort=True, error_plain=msg, error_html=escape(msg))
+    return source.creation_result(abort=True, error_plain=msg, error_html=msg)
 
   def to_as1_actor(self, user):
     """Converts a user to an actor.

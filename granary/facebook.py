@@ -692,14 +692,14 @@ class Facebook(source.Source):
         return source.creation_result(
           abort=True,
           error_plain='Could not find a Facebook status to reply to.',
-          error_html='Could not find a Facebook status to <a href="http://indiewebcamp.com/comment">reply to</a>. '
+          error_html=Markup('Could not find a Facebook status to <a href="http://indiewebcamp.com/comment">reply to</a>. '
           'Check that your post has an <a href="http://indiewebcamp.com/comment">in-reply-to</a> '
           'link a Facebook URL or to an original post that publishes a '
-          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Facebook.')
+          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Facebook.'))
 
       if preview:
-        desc = f"""<span class="verb">comment</span> on <a href="{base_url}">this post</a>:
-<br /><br />{self.embed_post(base_obj)}<br />"""
+        desc = Markup("""<span class="verb">comment</span> on <a href="{url}">this post</a>:
+<br /><br />{embed}<br />""").format(url=base_url, embed=self.embed_post(base_obj))
         return source.creation_result(content=preview_content, description=desc)
       else:
         if image_url:
@@ -715,29 +715,31 @@ class Facebook(source.Source):
         return source.creation_result(
           abort=True,
           error_plain='Could not find a Facebook status to like.',
-          error_html='Could not find a Facebook status to <a href="http://indiewebcamp.com/favorite">like</a>. '
+          error_html=Markup('Could not find a Facebook status to <a href="http://indiewebcamp.com/favorite">like</a>. '
           'Check that your post has an <a href="http://indiewebcamp.com/favorite">like-of</a> '
           'link a Facebook URL or to an original post that publishes a '
-          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Facebook.')
+          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Facebook.'))
       elif base_type in ('person', 'page'):
         return source.creation_result(
           abort=True,
           error_plain="Sorry, the Facebook API doesn't support liking pages.",
-          error_html='Sorry, <a href="https://developers.facebook.com/docs/graph-api/reference/user/likes#Creating">'
-          "the Facebook API doesn't support liking pages</a>.")
+          error_html=Markup('Sorry, <a href="https://developers.facebook.com/docs/graph-api/reference/user/likes#Creating">'
+          "the Facebook API doesn't support liking pages</a>."))
 
       if preview:
-        desc = '<span class="verb">like</span> '
+        desc = Markup('<span class="verb">like</span> ')
         if base_type == 'comment':
           comment = self.comment_to_as1(self.urlopen(base_id))
           author = comment.get('author', '')
           if author:
-            author = self.embed_actor(author) + ':\n'
+            author = self.embed_actor(author) + Markup(':\n')
           content = html.unescape(comment.get('content', ''))
           safe_content = util.parse_html(content).get_text(' ', strip=True)
-          desc += f"<a href=\"{base_url}\">this comment</a>:\n<br /><br />{author}{safe_content}<br />"
+          desc += Markup('<a href="{url}">this comment</a>:\n<br /><br />{author}{content}<br />').format(
+            url=base_url, author=author, content=safe_content)
         else:
-          desc += f'<a href="{base_url}">this post</a>:\n<br /><br />{self.embed_post(base_obj)}<br />'
+          desc += Markup('<a href="{url}">this post</a>:\n<br /><br />{embed}<br />').format(
+            url=base_url, embed=self.embed_post(base_obj))
         return source.creation_result(description=desc)
 
       else:
@@ -751,9 +753,9 @@ class Facebook(source.Source):
           abort=True,
           error_plain="This looks like an RSVP, but it's missing an "
           "in-reply-to link to the Facebook event.",
-          error_html="This looks like an <a href='http://indiewebcamp.com/rsvp'>RSVP</a>, "
+          error_html=Markup("This looks like an <a href='http://indiewebcamp.com/rsvp'>RSVP</a>, "
           "but it's missing an <a href='http://indiewebcamp.com/comment'>in-reply-to</a> "
-          "link to the Facebook event.")
+          "link to the Facebook event."))
       elif verb == 'rsvp-interested':
         # API doesn't support creating "interested" RSVPs.
         # https://github.com/snarfed/bridgy/issues/717
@@ -772,7 +774,8 @@ class Facebook(source.Source):
       # TODO: event invites
       if preview:
         assert verb.startswith('rsvp-')
-        desc = f'<span class="verb">RSVP {verb[5:]}</span> to <a href="{base_url}">this event</a>.'
+        desc = Markup('<span class="verb">RSVP {rsvp}</span> to <a href="{url}">this event</a>.').format(
+          rsvp=verb[5:], url=base_url)
         return source.creation_result(description=desc)
       else:
         resp = self.urlopen(RSVP_PUBLISH_ENDPOINTS[verb] % base_id, data='')
@@ -782,7 +785,7 @@ class Facebook(source.Source):
     elif type in ('note', 'article'):
       if preview:
         return source.creation_result(content=preview_content,
-                                      description='<span class="verb">post</span>:')
+                                      description=Markup('<span class="verb">post</span>:'))
       if video_url:
         api_call = API_UPLOAD_VIDEO
         msg_data.update({
@@ -822,9 +825,9 @@ class Facebook(source.Source):
       return source.creation_result(
         abort=True,
         error_plain='Cannot publish shares on Facebook.',
-        error_html='Cannot publish <a href="https://www.facebook.com/help/163779957017799">shares</a> '
+        error_html=Markup('Cannot publish <a href="https://www.facebook.com/help/163779957017799">shares</a> '
         'on Facebook. This limitation is imposed by the '
-        '<a href="https://developers.facebook.com/docs/graph-api/reference/object/sharedposts/#publish">Facebook Graph API</a>.')
+        '<a href="https://developers.facebook.com/docs/graph-api/reference/object/sharedposts/#publish">Facebook Graph API</a>.'))
 
     else:
       return source.creation_result(

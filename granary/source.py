@@ -12,7 +12,7 @@ import collections
 import copy
 import functools
 import html
-from html import escape, unescape
+from html import unescape
 import itertools
 import logging
 import re
@@ -22,6 +22,7 @@ import urllib.parse
 import brevity
 import html2text
 import jinja2
+import markupsafe
 import mf2util
 import nh3
 from requests import RequestException
@@ -109,15 +110,15 @@ CreationResult = collections.namedtuple('CreationResult', [
   ``error_html`` will be displayed to the user when publishing interactively.
 
   Attributes:
-    content (str or dict): str HTML snippet for :meth:`preview_create`, dict for
-      :meth:`create`
-    description (str): HTML snippet describing the publish action, e.g.
+    content (markupsafe.Markup or dict): HTML snippet for :meth:`preview_create`,
+      dict for :meth:`create`
+    description (markupsafe.Markup): HTML snippet describing the publish action, e.g.
       ``@-reply`` or ``RSVP yes to this event``. The verb itself is surrounded by a
       ``<span class="verb">`` to allow styling. May also include ``<a>`` link(s) and
       embedded silo post(s).
     abort (bool)
     error_plain (str)
-    error_html (str)
+    error_html (markupsafe.Markup)
 """
 
 class RateLimited(BaseException):
@@ -204,7 +205,18 @@ def load_json(body, url):
 
 def creation_result(content=None, description=None, abort=False,
                     error_plain=None, error_html=None):
-  """Creates a new :class:`CreationResult`."""
+  """Creates a new :class:`CreationResult`.
+
+  ``content`` (if it's a str), ``description``, and ``error_html`` are HTML.
+  Plain ``str`` values are treated as text and HTML-escaped; only
+  :class:`markupsafe.Markup` values are kept as HTML.
+  """
+  if isinstance(content, str):
+    content = markupsafe.escape(content)
+  if description is not None:
+    description = markupsafe.escape(description)
+  if error_html is not None:
+    error_html = markupsafe.escape(error_html)
   return CreationResult(content, description, abort, error_plain, error_html)
 
 
@@ -856,30 +868,29 @@ class Source(object, metaclass=SourceMeta):
       obj (dict): AS1 object with at least ``url``, optionally also ``content``.
 
     Returns:
-      str: HTML
+      markupsafe.Markup: HTML
     """
     obj = copy.copy(obj)
     for field in 'url', 'content':
       if field not in obj:
         obj.setdefault(field, obj.get('object', {}).get(field, ''))
 
-    # allow HTML in posts to be rendered safely, avoiding risk of XSS, but
-    # allowing posts that could contain HTML to be allowed
-    obj['content'] = escape(obj['content'])
-
     # escape URL, but not with urllib.parse.quote, because it quotes a ton of
     # chars we want to pass through, including most unicode chars.
     obj['url'] = obj['url'].replace('<', '%3C').replace('>', '%3E')
 
-    return cls.EMBED_POST % obj
+    # Markup % HTML-escapes the values, including content, which may be HTML
+    return markupsafe.Markup(cls.EMBED_POST) % obj
 
   @classmethod
   def embed_actor(cls, actor):
-    """Returns the HTML string for embedding an actor object."""
-    name = util.parse_html(actor.get('displayName', '')).get_text(' ', strip=True)
-    return f"""
-<a class="h-card" href="{actor.get('url')}">
- <img class="profile u-photo" src="{as1.get_url(as1.get_object(actor, 'image'))}" width="32px" /> {name}</a>"""
+    """Returns the :class:`markupsafe.Markup` HTML for embedding an actor object."""
+    return markupsafe.Markup("""
+<a class="h-card" href="{url}">
+ <img class="profile u-photo" src="{image}" width="32px" /> {name}</a>""").format(
+   url=actor.get('url'),
+   image=as1.get_url(as1.get_object(actor, 'image')),
+   name=util.parse_html(actor.get('displayName', '')).get_text(' ', strip=True))
 
   def tag_uri(self, name):
     """Returns a tag URI string for this source and the given string name."""

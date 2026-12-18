@@ -17,6 +17,7 @@ import string
 import urllib.parse, urllib.request
 import xml.sax.saxutils
 
+from markupsafe import Markup
 import requests
 from webutil import util
 from webutil.util import json_dumps, json_loads
@@ -476,12 +477,13 @@ class Instagram(source.Source):
         return source.creation_result(
           abort=True,
           error_plain='Cannot publish comments on Instagram',
-          error_html='<a href="http://instagram.com/developer/endpoints/comments/#post_media_comments">Cannot publish comments</a> on Instagram. The Instagram API technically supports creating comments, but <a href="http://stackoverflow.com/a/26889101/682648">anecdotal</a> <a href="http://stackoverflow.com/a/20229275/682648">evidence</a> suggests they are very selective about which applications they approve to do so.')
+          error_html=Markup('<a href="http://instagram.com/developer/endpoints/comments/#post_media_comments">Cannot publish comments</a> on Instagram. The Instagram API technically supports creating comments, but <a href="http://stackoverflow.com/a/26889101/682648">anecdotal</a> <a href="http://stackoverflow.com/a/20229275/682648">evidence</a> suggests they are very selective about which applications they approve to do so.'))
       content = self._content_for_create(obj)
       if preview:
         return source.creation_result(
           content=content,
-          description=f'<span class="verb">comment</span> on <a href="{base_url}">this post</a>:\n{self.embed_post(base_obj)}')
+          description=Markup('<span class="verb">comment</span> on <a href="{url}">this post</a>:\n{embed}').format(
+            url=base_url, embed=self.embed_post(base_obj)))
 
       self.urlopen(API_COMMENT_URL % base_id, data=urllib.parse.urlencode({
         'access_token': self.access_token,
@@ -498,13 +500,14 @@ class Instagram(source.Source):
         return source.creation_result(
           abort=True,
           error_plain='Could not find an Instagram post to like.',
-          error_html='Could not find an Instagram post to <a href="http://indiewebcamp.com/like">like</a>. '
+          error_html=Markup('Could not find an Instagram post to <a href="http://indiewebcamp.com/like">like</a>. '
           'Check that your post has a like-of link to an Instagram URL or to an original post that publishes a '
-          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Instagram.')
+          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Instagram.'))
 
       if preview:
         return source.creation_result(
-          description=f'<span class="verb">like</span> <a href="{base_url}">this post</a>:\n{self.embed_post(base_obj)}')
+          description=Markup('<span class="verb">like</span> <a href="{url}">this post</a>:\n{embed}').format(
+            url=base_url, embed=self.embed_post(base_obj)))
 
       if not base_id:
         shortcode = self.post_id(base_url)
@@ -527,7 +530,7 @@ class Instagram(source.Source):
     return source.creation_result(
       abort=True,
       error_plain='Cannot publish this post on Instagram. Instagram does not support posting photos or videos from 3rd party applications.',
-      error_html='Cannot publish this post on Instagram. Instagram <a href="http://instagram.com/developer/endpoints/media/#get_media_popular">does not support</a> posting photos or videos from 3rd party applications.')
+      error_html=Markup('Cannot publish this post on Instagram. Instagram <a href="http://instagram.com/developer/endpoints/media/#get_media_popular">does not support</a> posting photos or videos from 3rd party applications.'))
 
   def media_to_as1(self, media):
     """Converts a media to an activity.

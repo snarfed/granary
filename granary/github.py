@@ -496,13 +496,13 @@ class GitHub(source.Source):
         hashes #XXX for issues/PRs.
 
     Returns:
-      str: rendered HTML
+      markupsafe.Markup: rendered HTML. GitHub sanitizes it.
     """
-    return self.rest(REST_MARKDOWN, {
+    return Markup(self.rest(REST_MARKDOWN, {
       'text': markdown,
       'mode': 'gfm',
       'context': f'{owner}/{repo}',
-    }, parse_json=False).text
+    }, parse_json=False).text)
 
   def create(self, obj, include_link=source.OMIT_LINK, ignore_formatting=False,
              **kwargs):
@@ -615,21 +615,25 @@ class GitHub(source.Source):
         if comment_id:
           comment = self.rest(REST_COMMENT % (owner, repo, comment_type, comment_id))
           comment_body = util.parse_html(comment['body']).get_text(' ', strip=True)
-          target_link = f"<a href=\"{base_url}\">a comment on {owner}/{repo}#{number}, <em>{util.ellipsize(comment_body)}</em></a>"
+          target_link = Markup('<a href="{url}">a comment on {owner}/{repo}#{number}, <em>{body}</em></a>').format(
+            url=base_url, owner=owner, repo=repo, number=number,
+            body=util.ellipsize(comment_body))
         else:
           resp = self.graphql(GRAPHQL_ISSUE_OR_PR, locals())
           title = ''
           if issue := (resp.get('repository') or {}).get('issueOrPullRequest'):
             title = util.parse_html(issue['title']).get_text(' ', strip=True)
-          target_link = '<a href="%s">%s/%s#%s%s</a>' % (
-            base_url, owner, repo, number, (', <em>%s</em>' % title) if title else '')
+          target_link = Markup('<a href="{url}">{owner}/{repo}#{number}{title}</a>').format(
+            url=base_url, owner=owner, repo=repo, number=number,
+            title=Markup(', <em>{}</em>').format(title) if title else '')
 
         if is_reaction:
           preview_content = None
-          desc = f'<span class="verb">react {orig_content}</span> to {target_link}.'
+          desc = Markup('<span class="verb">react {reaction}</span> to {link}.').format(
+            reaction=orig_content, link=target_link)
         else:
           preview_content = self.render_markdown(content, owner, repo)
-          desc = f'<span class="verb">comment</span> on {target_link}:'
+          desc = Markup('<span class="verb">comment</span> on {}:').format(target_link)
         return source.creation_result(content=preview_content, description=desc)
 
       else:  # create
@@ -677,7 +681,8 @@ class GitHub(source.Source):
 
       if preview:
         return source.creation_result(
-          description=f'<span class="verb">star</span> <a href="{base_url}">{owner}/{repo}</a>.')
+          description=Markup('<span class="verb">star</span> <a href="{url}">{owner}/{repo}</a>.').format(
+            url=base_url, owner=owner, repo=repo))
 
       issue = self.graphql(GRAPHQL_REPO, locals())
       resp = self.graphql(GRAPHQL_ADD_STAR, {
@@ -716,7 +721,8 @@ class GitHub(source.Source):
         safe_label_list = ', '.join(util.parse_html(l).get_text(' ', strip=True)
                                     for l in labels)
         return source.creation_result(
-          description=f"add label{'s' if len(labels) > 1 else ''} <span class=\"verb\">{safe_label_list}</span> to {issue_link}.")
+          description=Markup('add label{s} <span class="verb">{labels}</span> to {link}.').format(
+            s='s' if len(labels) > 1 else '', labels=safe_label_list, link=issue_link))
 
       resp = self.rest(REST_ISSUE_LABELS % (owner, repo, number), labels)
       return source.creation_result({
@@ -737,12 +743,16 @@ class GitHub(source.Source):
       labels = sorted(tags & self.existing_labels(owner, repo))
 
       if preview:
-        preview_content = f'<b>{title}</b><hr>{self.render_markdown(content, owner, repo)}'
+        preview_content = Markup('<b>{title}</b><hr>{body}').format(
+          title=title, body=self.render_markdown(content, owner, repo))
         preview_labels = ''
         if labels:
           safe_label_list = ', '.join(util.parse_html(l).get_text(' ', strip=True) for l in labels)
-          preview_labels = f" and attempt to add label{'s' if len(labels) > 1 else ''} <span class=\"verb\">{safe_label_list}</span>"
-        return source.creation_result(content=preview_content, description=f"""<span class="verb">create a new issue</span> on <a href="{base_url}">{owner}/{repo}</a>{preview_labels}:""")
+          preview_labels = Markup(' and attempt to add label{s} <span class="verb">{labels}</span>').format(
+            s='s' if len(labels) > 1 else '', labels=safe_label_list)
+        return source.creation_result(content=preview_content, description=Markup(
+          '<span class="verb">create a new issue</span> on <a href="{url}">{owner}/{repo}</a>{labels}:').format(
+            url=base_url, owner=owner, repo=repo, labels=preview_labels))
       else:
         resp = self.rest(REST_CREATE_ISSUE % (owner, repo), {
           'title': title,

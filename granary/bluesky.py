@@ -3803,11 +3803,13 @@ class Bluesky(Source):
         return creation_result(
           abort=True,
           error_plain=f"Could not find a {post_label} to {self.TYPE_LABELS['like']}.",
-          error_html=f"Could not find a {post_label} to <a href=\"http://indiewebcamp.com/like\">{self.TYPE_LABELS['like']}</a>. Check that your post has the right <a href=\"http://indiewebcamp.com/like\">u-like-of link</a>.")
+          error_html=Markup('Could not find a {post} to <a href="http://indiewebcamp.com/like">{like}</a>. Check that your post has the right <a href="http://indiewebcamp.com/like">u-like-of link</a>.').format(
+            post=post_label, like=self.TYPE_LABELS['like']))
 
       if preview:
         verb_label = 'update' if update else self.TYPE_LABELS['like']
-        preview_description += f"<span class=\"verb\">{verb_label}</span> <a href=\"{base_url}\">this {self.TYPE_LABELS['post']}</a>."
+        preview_description += Markup('<span class="verb">{verb}</span> <a href="{url}">this {post}</a>.').format(
+          verb=verb_label, url=base_url, post=self.TYPE_LABELS['post'])
         return creation_result(description=preview_description)
 
       result_url = (base_url if non_bluesky_base
@@ -3818,11 +3820,13 @@ class Bluesky(Source):
         return creation_result(
           abort=True,
           error_plain=f"Could not find a {post_label} to {self.TYPE_LABELS['repost']}.",
-          error_html=f"Could not find a {post_label} to <a href=\"http://indiewebcamp.com/repost\">{self.TYPE_LABELS['repost']}</a>. Check that your post has the right <a href=\"http://indiewebcamp.com/repost\">repost-of</a> link.")
+          error_html=Markup('Could not find a {post} to <a href="http://indiewebcamp.com/repost">{repost}</a>. Check that your post has the right <a href="http://indiewebcamp.com/repost">repost-of</a> link.').format(
+            post=post_label, repost=self.TYPE_LABELS['repost']))
 
       if preview:
           verb_label = 'update' if update else self.TYPE_LABELS['repost']
-          preview_description += f"<span class=\"verb\">{verb_label}</span> <a href=\"{base_url}\">this {self.TYPE_LABELS['post']}</a>."
+          preview_description += Markup('<span class="verb">{verb}</span> <a href="{url}">this {post}</a>.').format(
+            verb=verb_label, url=base_url, post=self.TYPE_LABELS['post'])
           return creation_result(description=preview_description)
 
       result_url = (base_url if non_bluesky_base
@@ -3833,11 +3837,12 @@ class Bluesky(Source):
         return creation_result(
           abort=True,
           error_plain=f"Could not find a user to follow.",
-          error_html=f"Could not find a user to <a href=\"http://indiewebcamp.com/follow\">follow</a>. Check that your post has the right <a href=\"http://indiewebcamp.com/follow\">u-follow-of link</a>.")
+          error_html=Markup('Could not find a user to <a href="http://indiewebcamp.com/follow">follow</a>. Check that your post has the right <a href="http://indiewebcamp.com/follow">u-follow-of link</a>.'))
 
       if preview:
         verb_label = 'update' if update else 'follow'
-        preview_description += f"<span class=\"verb\">{verb_label}</span> <a href=\"{base_url}\">this user</a>."
+        preview_description += Markup('<span class="verb">{verb}</span> <a href="{url}">this user</a>.').format(
+          verb=verb_label, url=base_url)
         return creation_result(description=preview_description)
 
       result_url = base_url if non_bluesky_base else base_url + '/followers'
@@ -3847,11 +3852,12 @@ class Bluesky(Source):
         return creation_result(
           abort=True,
           error_plain=f"Could not find a user to block.",
-          error_html=f"Could not find a user to <a href=\"http://indiewebcamp.com/block\">block</a>. Check that your post has the right <a href=\"http://indiewebcamp.com/block\">u-block-of link</a>.")
+          error_html=Markup('Could not find a user to <a href="http://indiewebcamp.com/block">block</a>. Check that your post has the right <a href="http://indiewebcamp.com/block">u-block-of link</a>.'))
 
       if preview:
         verb_label = 'update' if update else 'block'
-        preview_description += f"<span class=\"verb\">{verb_label}</span> <a href=\"{base_url}\">this user</a>."
+        preview_description += Markup('<span class="verb">{verb}</span> <a href="{url}">this user</a>.').format(
+          verb=verb_label, url=base_url)
         return creation_result(description=preview_description)
 
       result_url = base_url
@@ -3869,11 +3875,12 @@ class Bluesky(Source):
         obj['content'] = re.sub(r'\s+', ' ', obj_content)
 
       if update:
-        preview_description += '<span class="verb">update</span>:'
+        preview_description += Markup('<span class="verb">update</span>:')
       elif is_reply and base_url:
-        preview_description += f"<span class=\"verb\">{self.TYPE_LABELS['comment']}</span> to <a href=\"{base_url}\">this {self.TYPE_LABELS['post']}</a>:"
+        preview_description += Markup('<span class="verb">{verb}</span> to <a href="{url}">this {post}</a>:').format(
+          verb=self.TYPE_LABELS['comment'], url=base_url, post=self.TYPE_LABELS['post'])
       else:
-        preview_description += f"<span class=\"verb\">{self.TYPE_LABELS['post']}</span>:"
+        preview_description += Markup('<span class="verb">{}</span>:').format(self.TYPE_LABELS['post'])
 
       max_images = LEXRPC.defs['app.bsky.embed.images']['properties']['images']['maxLength']
       if len(images) > max_images:
@@ -3882,14 +3889,17 @@ class Bluesky(Source):
 
       if preview:
         post_atp = from_as1(obj, include_link=include_link, validate=False)
-        preview_content = microformats2.render_content(to_as1(post_atp),
-                                                       white_space_pre=False)
+        # render_content's jinja macro escapes, but returns str
+        preview_content = Markup(microformats2.render_content(
+          to_as1(post_atp), white_space_pre=False))
         media_previews = [
-          f"<img src=\"{util.get_url(img)}\" alt=\"{util.parse_html(img.get('displayName') or '').get_text(' ', strip=True)}\" />"
+          Markup('<img src="{url}" alt="{alt}" />').format(
+            url=util.get_url(img),
+            alt=util.parse_html(img.get('displayName') or '').get_text(' ', strip=True))
           for img in images
         ]
         if media_previews:
-          preview_content += '<br /><br />' + ' &nbsp; '.join(media_previews)
+          preview_content += Markup('<br /><br />') + Markup(' &nbsp; ').join(media_previews)
 
         return creation_result(content=preview_content,
                                description=preview_description)
@@ -3958,7 +3968,7 @@ class Bluesky(Source):
       CreationResult:
     """
     url = at_uri_to_web_url(at_uri)
-    return creation_result(description=f'<span class="verb">delete</span> <a href="{url}">this</a>.')
+    return creation_result(description=Markup('<span class="verb">delete</span> <a href="{}">this</a>.').format(url))
 
   @classmethod
   def base_object(cls, obj, bluesky_only=True):

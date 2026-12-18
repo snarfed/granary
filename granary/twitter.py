@@ -716,10 +716,10 @@ class Twitter(source.Source):
       url = self.URL_CANONICALIZER(att.get('url', ''))
       if url and TWEET_URL_RE.fullmatch(url):
         quote_tweet_url = url
-        preview_description += f"""<span class="verb">quote</span>
+        preview_description += Markup("""<span class="verb">quote</span>
 <a href="{url}">this tweet</a>:<br>
-{self.embed_post(att)}
-<br>and """
+{embed}
+<br>and """).format(url=url, embed=self.embed_post(att))
         break
 
     content = self._content_for_create(
@@ -776,22 +776,23 @@ class Twitter(source.Source):
     # Twitter hashtag details:
     # https://support.twitter.com/articles/370610
     # http://stackoverflow.com/questions/8451846
-    preview_content = as1.HASHTAG_RE.sub(
-      r'\1<a href="https://twitter.com/hashtag/\2">#\2</a>', preview_content)
+    # MENTION_RE and HASHTAG_RE only match safe characters, so this is safe HTML
+    preview_content = Markup(as1.HASHTAG_RE.sub(
+      r'\1<a href="https://twitter.com/hashtag/\2">#\2</a>', preview_content))
 
     if type == 'activity' and verb in ('like', 'favorite'):
       if not base_url:
         return source.creation_result(
           abort=True,
           error_plain='Could not find a tweet to like.',
-          error_html='Could not find a tweet to <a href="http://indiewebcamp.com/like">like</a>. '
+          error_html=Markup('Could not find a tweet to <a href="http://indiewebcamp.com/like">like</a>. '
           'Check that your post has a like-of link to a Twitter URL or to an original post that publishes a '
-          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Twitter.')
+          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Twitter.'))
 
       if preview:
-        preview_description += f"""<span class="verb">like</span>
-<a href="{base_url}">this tweet</a>:
-{self.embed_post(base_obj)}"""
+        preview_description += Markup("""<span class="verb">like</span>
+<a href="{url}">this tweet</a>:
+{embed}""").format(url=base_url, embed=self.embed_post(base_obj))
         return source.creation_result(description=preview_description)
       else:
         data = urllib.parse.urlencode({'id': base_id})
@@ -803,14 +804,14 @@ class Twitter(source.Source):
         return source.creation_result(
           abort=True,
           error_plain='Could not find a tweet to retweet.',
-          error_html='Could not find a tweet to <a href="http://indiewebcamp.com/repost">retweet</a>. '
+          error_html=Markup('Could not find a tweet to <a href="http://indiewebcamp.com/repost">retweet</a>. '
           'Check that your post has a repost-of link to a Twitter URL or to an original post that publishes a '
-          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Twitter.')
+          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Twitter.'))
 
       if preview:
-          preview_description += f"""<span class="verb">retweet</span>
-<a href="{base_url}">this tweet</a>:
-{self.embed_post(base_obj)}"""
+          preview_description += Markup("""<span class="verb">retweet</span>
+<a href="{url}">this tweet</a>:
+{embed}""").format(url=base_url, embed=self.embed_post(base_obj))
           return source.creation_result(description=preview_description)
       else:
         data = urllib.parse.urlencode({'id': base_id})
@@ -823,17 +824,17 @@ class Twitter(source.Source):
       data = [('status', content)]
 
       if is_reply and base_url:
-        preview_description += f"""<span class="verb">@-reply</span> to <a href="{base_url}">this tweet</a>:
-{self.embed_post(base_obj)}"""
+        preview_description += Markup("""<span class="verb">@-reply</span> to <a href="{url}">this tweet</a>:
+{embed}""").format(url=base_url, embed=self.embed_post(base_obj))
         data.extend([
           ('in_reply_to_status_id', base_id),
           ('auto_populate_reply_metadata', 'true'),
         ])
       else:
-        preview_description += '<span class="verb">tweet</span>:'
+        preview_description += Markup('<span class="verb">tweet</span>:')
 
       if video_url:
-        preview_content += f'<br /><br /><video controls src="{video_url}"><a href="{video_url}">this video</a></video>'
+        preview_content += Markup('<br /><br /><video controls src="{url}"><a href="{url}">this video</a></video>').format(url=video_url)
         if not preview:
           ret = self.upload_video(video_url)
           if isinstance(ret, source.CreationResult):
@@ -845,9 +846,11 @@ class Twitter(source.Source):
         if num > MAX_MEDIA:
           images = images[:MAX_MEDIA]
           logger.warning(f'Found {num} photos! Only using the first {MAX_MEDIA}: {images}')
-        preview_content += '<br /><br />' + ' &nbsp; '.join(
-          f"<img src=\"{img.get('url')}\" alt=\"{util.ellipsize(img.get('displayName', ''), words=1000, chars=MAX_ALT_LENGTH)}\" />"
-                                         for img in images)
+        preview_content += Markup('<br /><br />') + Markup(' &nbsp; ').join(
+          Markup('<img src="{url}" alt="{alt}" />').format(
+            url=img.get('url'),
+            alt=util.ellipsize(img.get('displayName', ''), words=1000, chars=MAX_ALT_LENGTH))
+          for img in images)
         if not preview:
           ret = self.upload_images(images)
           if isinstance(ret, source.CreationResult):
@@ -855,8 +858,7 @@ class Twitter(source.Source):
           data.append(('media_ids', ','.join(ret)))
 
       if lat and lng:
-        preview_content += (
-          f'<div>at <a href="https://maps.google.com/maps?q={lat},{lng}">{lat}, {lng}</a></div>')
+        preview_content += Markup('<div>at <a href="https://maps.google.com/maps?q={lat},{lng}">{lat}, {lng}</a></div>').format(lat=lat, lng=lng)
         data.extend([
           ('lat', lat),
           ('long', lng),
@@ -1085,9 +1087,9 @@ class Twitter(source.Source):
       CreationResult:
     """
     url = self.status_url(self.username or '_', id)
-    return source.creation_result(description=f"""<span class="verb">delete</span>
+    return source.creation_result(description=Markup("""<span class="verb">delete</span>
 <a href="{url}">this tweet</a>:
-{self.embed_post({'url': url})}""")
+{embed}""").format(url=url, embed=self.embed_post({'url': url})))
 
   def urlopen(self, url, parse_response=True, **kwargs):
     """Wraps :func:`urllib.request.urlopen` and adds an OAuth signature."""

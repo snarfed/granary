@@ -393,16 +393,17 @@ class Mastodon(source.Source):
       obj (dict): AS1 object with at least url, and optionally also content.
 
     Returns:
-      str: HTML
+      markupsafe.Markup: HTML
     """
-    return f"""
-  <script src="{urljoin(obj['url'], '/embed.js')}" async="async"></script>
+    return Markup("""
+  <script src="{script}" async="async"></script>
   <br>
-  <iframe src="{obj['url']}/embed" class="{cls.NAME.lower()}-embed shadow"
+  <iframe src="{url}/embed" class="{name}-embed shadow"
           style="max-width: 100%; border: 0" width="400"
           allowfullscreen="allowfullscreen">
   </iframe>
-  """
+  """).format(script=urljoin(obj['url'], '/embed.js'), url=obj['url'],
+              name=cls.NAME.lower())
 
   def get_activities_response(self, user_id=None, group_id=None, app_id=None,
                               activity_id=None, fetch_replies=False,
@@ -903,8 +904,9 @@ class Mastodon(source.Source):
     tags_url = urljoin(self.instance, '/tags')
     # if we ever need to revise this hashtag regexp, we could use Mastodon's:
     # https://github.com/tootsuite/mastodon/blob/915f3712ae7ae44c0cbe50c9694c25e3ee87a540/app/models/tag.rb#L28-L30
-    preview_content = as1.HASHTAG_RE.sub(r'\1<a href="%s/\2">#\2</a>' % tags_url,
-                                         preview_content)
+    # MENTION_RE and HASHTAG_RE only match safe characters, so this is safe HTML
+    preview_content = Markup(as1.HASHTAG_RE.sub(
+      r'\1<a href="%s/\2">#\2</a>' % tags_url, preview_content))
 
     post_label = f"{self.NAME} {self.TYPE_LABELS['post']}"
 
@@ -914,10 +916,13 @@ class Mastodon(source.Source):
         return source.creation_result(
           abort=True,
           error_plain=f"Could not find a {post_label} to {self.TYPE_LABELS['like']}.",
-          error_html=f"Could not find a {post_label} to <a href=\"http://indiewebcamp.com/like\">{self.TYPE_LABELS['like']}</a>. Check that your post has the right <a href=\"http://indiewebcamp.com/like\">u-like-of link</a>.")
+          error_html=Markup('Could not find a {post} to <a href="http://indiewebcamp.com/like">{like}</a>. Check that your post has the right <a href="http://indiewebcamp.com/like">u-like-of link</a>.').format(
+            post=post_label, like=self.TYPE_LABELS['like']))
 
       if preview:
-        preview_description += f"<span class=\"verb\">{self.TYPE_LABELS['like']}</span> <a href=\"{base_url}\">this {self.TYPE_LABELS['post']}</a>: {self.embed_post(base_obj)}"
+        preview_description += Markup('<span class="verb">{verb}</span> <a href="{url}">this {post}</a>: {embed}').format(
+          verb=self.TYPE_LABELS['like'], url=base_url, post=self.TYPE_LABELS['post'],
+          embed=self.embed_post(base_obj))
         return source.creation_result(description=preview_description)
       else:
         resp = self._post(API_FAVORITE % base_id)
@@ -929,10 +934,13 @@ class Mastodon(source.Source):
         return source.creation_result(
           abort=True,
           error_plain=f"Could not find a {post_label} to {self.TYPE_LABELS['repost']}.",
-          error_html=f"Could not find a {post_label} to <a href=\"http://indiewebcamp.com/repost\">{self.TYPE_LABELS['repost']}</a>. Check that your post has the right <a href=\"http://indiewebcamp.com/repost\">repost-of</a> link.")
+          error_html=Markup('Could not find a {post} to <a href="http://indiewebcamp.com/repost">{repost}</a>. Check that your post has the right <a href="http://indiewebcamp.com/repost">repost-of</a> link.').format(
+            post=post_label, repost=self.TYPE_LABELS['repost']))
 
       if preview:
-          preview_description += f"<span class=\"verb\">{self.TYPE_LABELS['repost']}</span> <a href=\"{base_url}\">this {self.TYPE_LABELS['post']}</a>: {self.embed_post(base_obj)}"
+          preview_description += Markup('<span class="verb">{verb}</span> <a href="{url}">this {post}</a>: {embed}').format(
+            verb=self.TYPE_LABELS['repost'], url=base_url, post=self.TYPE_LABELS['post'],
+            embed=self.embed_post(base_obj))
           return source.creation_result(description=preview_description)
       else:
         resp = self._post(API_REBLOG % base_id)
@@ -943,10 +951,12 @@ class Mastodon(source.Source):
       data = {'status': content}
 
       if is_reply and base_url:
-        preview_description += f"<span class=\"verb\">{self.TYPE_LABELS['comment']}</span> to <a href=\"{base_url}\">this {self.TYPE_LABELS['post']}</a>: {self.embed_post(base_obj)}"
+        preview_description += Markup('<span class="verb">{verb}</span> to <a href="{url}">this {post}</a>: {embed}').format(
+          verb=self.TYPE_LABELS['comment'], url=base_url, post=self.TYPE_LABELS['post'],
+          embed=self.embed_post(base_obj))
         data['in_reply_to_id'] = base_id
       else:
-        preview_description += f"<span class=\"verb\">{self.TYPE_LABELS['post']}</span>:"
+        preview_description += Markup('<span class="verb">{}</span>:').format(self.TYPE_LABELS['post'])
 
       num_media = len(videos) + len(images)
       if num_media > MAX_MEDIA:
@@ -956,14 +966,16 @@ class Mastodon(source.Source):
 
       if preview:
         media_previews = [
-          f"<video controls src=\"{util.get_url(vid, key='stream')}\"><a href=\"{util.get_url(vid, key='stream')}\">{vid.get('displayName') or 'this video'}</a></video>"
+          Markup('<video controls src="{url}"><a href="{url}">{name}</a></video>').format(
+            url=util.get_url(vid, key='stream'), name=vid.get('displayName') or 'this video')
           for vid in videos
         ] + [
-          f"<img src=\"{util.get_url(img)}\" alt=\"{img.get('displayName') or ''}\" />"
+          Markup('<img src="{url}" alt="{alt}" />').format(
+            url=util.get_url(img), alt=img.get('displayName') or '')
           for img in images
         ]
         if media_previews:
-          preview_content += '<br /><br />' + ' &nbsp; '.join(media_previews)
+          preview_content += Markup('<br /><br />') + Markup(' &nbsp; ').join(media_previews)
         return source.creation_result(content=preview_content,
                                       description=preview_description)
 
@@ -982,7 +994,7 @@ class Mastodon(source.Source):
                                       error_html=util.linkify(msg, pretty=True))
 
       if preview:
-        preview_description += f'<span class="verb">follow</span> this user'
+        preview_description += Markup('<span class="verb">follow</span> this user')
         return source.creation_result(description=preview_description)
       else:
         resp = self._post(API_FOLLOW % base_id)
@@ -1113,7 +1125,8 @@ class Mastodon(source.Source):
     # can't embed right now because embeds require standalone URL, eg
     # http://foo.com/@user/123, and we don't have the username here.
     return source.creation_result(
-      description=f'<span class="verb">delete</span> <a href="{self.status_url(id)}">this toot</a>.')
+      description=Markup('<span class="verb">delete</span> <a href="{}">this toot</a>.').format(
+        self.status_url(id)))
 
   def get_followers(self, user_id=None):
     """Returns the current user's followers.

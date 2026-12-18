@@ -438,6 +438,29 @@ Watching  \t waves
     self.assertEqual('', html_to_text(None))
     self.assertEqual('', html_to_text(''))
 
+  def test_creation_result_escapes_str_html(self):
+    self.assertEqual(source.CreationResult(
+      content='&lt;b&gt;c',
+      description='<i>d</i>',
+      abort=False,
+      error_plain='<p>',
+      error_html='&lt;e&gt; <b>f</b>',
+    ), source.creation_result(
+      content='<b>c',
+      description=Markup('<i>d</i>'),
+      error_plain='<p>',
+      error_html=Markup('{} <b>f</b>').format('<e>'),
+    ))
+
+  def test_creation_result_dict_content_and_none(self):
+    self.assertEqual(source.CreationResult(
+      content={'id': '<x>'},
+      description=None,
+      abort=True,
+      error_plain=None,
+      error_html=None,
+    ), source.creation_result(content={'id': '<x>'}, abort=True))
+
   def test_whitespace_to_html(self):
     for expected, val in (
         ('', ''),

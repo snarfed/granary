@@ -150,23 +150,24 @@ class Flickr(source.Source):
       if preview:
         preview_content = ''
         if name:
-          preview_content += f'<h4>{name}</h4>'
+          preview_content += Markup('<h4>{}</h4>').format(name)
         if content:
-          preview_content += f'<div>{content}</div>'
+          preview_content += Markup('<div>{}</div>').format(content)
         if hashtags:
-          preview_content += f"<div> {' '.join('#' + t for t in hashtags)}</div>"
+          preview_content += Markup('<div> {}</div>').format(
+            ' '.join('#' + t for t in hashtags))
         if people:
-          preview_content += '<div> with %s</div>' % ', '.join(
-            ('<a href="%s">%s</a>' % (
-              p.get('url'), p.get('displayName') or 'User %s' % p.get('id'))
-             for p in people))
+          preview_content += Markup('<div> with {}</div>').format(Markup(', ').join(
+            Markup('<a href="{url}">{name}</a>').format(
+              url=p.get('url'), name=p.get('displayName') or f"User {p.get('id')}")
+            for p in people))
         if lat and lng:
-          preview_content += f'<div> at <a href="https://maps.google.com/maps?q={lat},{lng}">{lat}, {lng}</a></div>'
+          preview_content += Markup('<div> at <a href="https://maps.google.com/maps?q={lat},{lng}">{lat}, {lng}</a></div>').format(lat=lat, lng=lng)
 
         if video_url:
-          preview_content += f'<video controls src="{video_url}"><a href="{video_url}">this video</a></video>'
+          preview_content += Markup('<video controls src="{url}"><a href="{url}">this video</a></video>').format(url=video_url)
         else:
-          preview_content += f'<img src="{image_url}" />'
+          preview_content += Markup('<img src="{}" />').format(image_url)
 
         return source.creation_result(content=preview_content, description='post')
 
@@ -224,10 +225,10 @@ class Flickr(source.Source):
         return source.creation_result(
           abort=True,
           error_plain='Could not find a photo to tag.',
-          error_html='Could not find a photo to <a href="http://indiewebcamp.com/tag-reply">tag</a>. '
+          error_html=Markup('Could not find a photo to <a href="http://indiewebcamp.com/tag-reply">tag</a>. '
           'Check that your post has a <a href="http://indiewebcamp.com/https://indieweb.org/tag-reply#How_to_post_a_tag-reply">tag-of</a> '
           'link to a Flickr photo or to an original post that publishes a '
-          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Flickr.')
+          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Flickr.'))
 
       tags = sorted(set(util.trim_nulls(t.get('displayName', '').strip()
                                         for t in util.get_list(obj, 'object'))))
@@ -235,15 +236,16 @@ class Flickr(source.Source):
         return source.creation_result(
           abort=True,
           error_plain='No tags found (with p-category) in tag-of post.',
-          error_html='No <a href="https://indieweb.org/tags">tags</a> found (with p-category) in <a href="https://indieweb.org/tag-reply#How_to_post_a_tag-reply">tag-of post</a>.')
+          error_html=Markup('No <a href="https://indieweb.org/tags">tags</a> found (with p-category) in <a href="https://indieweb.org/tag-reply#How_to_post_a_tag-reply">tag-of post</a>.'))
 
       if preview:
         safe_tags = [util.parse_html(tag).get_text(' ', strip=True) for tag in tags]
         return source.creation_result(
           content=content,
-          description='add the tag%s %s to <a href="%s">this photo</a>.' %
-            ('s' if len(tags) > 1 else '',
-             ', '.join('<em>%s</em>' % tag for tag in safe_tags), base_url))
+          description=Markup('add the tag{s} {tags} to <a href="{url}">this photo</a>.').format(
+            s='s' if len(tags) > 1 else '',
+            tags=Markup(', ').join(Markup('<em>{}</em>').format(tag) for tag in safe_tags),
+            url=base_url))
 
       resp = self.call_api_method('flickr.photos.addTags', {
         'photo_id': base_id,
@@ -267,17 +269,17 @@ class Flickr(source.Source):
         return source.creation_result(
           abort=True,
           error_plain='Could not find a photo to comment on.',
-          error_html='Could not find a photo to <a href="http://indiewebcamp.com/reply">comment on</a>. '
+          error_html=Markup('Could not find a photo to <a href="http://indiewebcamp.com/reply">comment on</a>. '
           'Check that your post has an <a href="http://indiewebcamp.com/comment">in-reply-to</a> '
           'link to a Flickr photo or to an original post that publishes a '
-          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Flickr.')
+          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Flickr.'))
 
       if include_link == source.INCLUDE_LINK:
         content += '\n\n' + link_text
       if preview:
         return source.creation_result(
           content=content,
-          description=f'comment on <a href="{base_url}">this photo</a>.')
+          description=Markup('comment on <a href="{}">this photo</a>.').format(base_url))
 
       resp = self.call_api_method('flickr.photos.comments.addComment', {
         'photo_id': base_id,
@@ -295,13 +297,13 @@ class Flickr(source.Source):
         return source.creation_result(
           abort=True,
           error_plain='Could not find a photo to favorite.',
-          error_html='Could not find a photo to <a href="http://indiewebcamp.com/like">favorite</a>. '
+          error_html=Markup('Could not find a photo to <a href="http://indiewebcamp.com/like">favorite</a>. '
           'Check that your post has an <a href="http://indiewebcamp.com/like">like-of</a> '
           'link to a Flickr photo or to an original post that publishes a '
-          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Flickr.')
+          '<a href="http://indiewebcamp.com/rel-syndication">rel-syndication</a> link to Flickr.'))
       if preview:
         return source.creation_result(
-          description=f'favorite <a href="{base_url}">this photo</a>.')
+          description=Markup('favorite <a href="{}">this photo</a>.').format(base_url))
 
       # this method doesn't return any data
       self.call_api_method('flickr.favorites.add', {
@@ -371,7 +373,8 @@ class Flickr(source.Source):
       CreationResult:
     """
     return source.creation_result(
-      description=f'<span class="verb">delete</span> <a href="{self.photo_url(self.user_id(), id)}">this photo</a>.')
+      description=Markup('<span class="verb">delete</span> <a href="{}">this photo</a>.').format(
+        self.photo_url(self.user_id(), id)))
 
   def get_activities_response(self, user_id=None, group_id=None, app_id=None,
                               activity_id=None, start_index=0, count=0,

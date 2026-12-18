@@ -2649,7 +2649,7 @@ the caption. extra long so we can check that it accounts for the pic-twitter-com
     # test preview
     preview = self.twitter.preview_create(obj)
     self.assertEqual('<span class="verb">tweet</span>:', preview.description)
-    self.assertEqual('<br /><br /><img src="http://my/picture.png" alt="Black Cat\'s face framed in a window of a grey hidey hole in his tower, looking a little bit crabby" />',
+    self.assertEqual('<br /><br /><img src="http://my/picture.png" alt="Black Cat&#39;s face framed in a window of a grey hidey hole in his tower, looking a little bit crabby" />',
                      preview.content)
 
     # test create
