@@ -10,7 +10,6 @@ http://activitystrea.ms/specs/json/targeting/1.0/#anchor3
 """
 import collections
 import copy
-import functools
 import html
 from html import unescape
 import itertools
@@ -57,9 +56,9 @@ jinja_env.globals.update({
   'util': util,
 })
 jinja_env.filters['dedent'] = textwrap.dedent
-jinja_env.filters['sanitize'] = functools.partial(
-  nh3.clean, tags=SANITIZE_TAGS, attributes=SANITIZE_ATTRIBUTES, link_rel=None,
-  filter_style_properties={'white-space'})
+jinja_env.filters['sanitize'] = lambda html: markupsafe.Markup(nh3.clean(
+  html, tags=SANITIZE_TAGS, attributes=SANITIZE_ATTRIBUTES, link_rel=None,
+  filter_style_properties={'white-space'}))
 jinja_env.tests['web'] = util.is_web
 jinja_macros = jinja_env.get_template('macros.html').module
 

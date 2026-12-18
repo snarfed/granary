@@ -438,6 +438,10 @@ Watching  \t waves
     self.assertEqual('', html_to_text(None))
     self.assertEqual('', html_to_text(''))
 
+  def test_sanitize_filter(self):
+    template = source.jinja_env.from_string('{{ x|sanitize }}')
+    self.assertEqual('<b>hi</b>', template.render(x='<b>hi</b><script>bad()</script>'))
+
   def test_creation_result_escapes_str_html(self):
     self.assertEqual(source.CreationResult(
       content='&lt;b&gt;c',

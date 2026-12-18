@@ -332,7 +332,7 @@ _Breaking changes:_
     * Previews now render the post's facets as links.
 * `source`:
   * `CreationResult`: `content` (in previews), `description`, and `error_html` are now always `markupsafe.Markup`. `creation_result` HTML-escapes plain `str` values for those fields, so HTML must be passed as `Markup`.
-  * `Source.embed_post`, `Source.embed_actor`, `GitHub.render_markdown`: return `markupsafe.Markup`.
+  * `Source.embed_post`, `Source.embed_actor`, `GitHub.render_markdown`, and the `sanitize` Jinja filter now return `markupsafe.Markup` instead of `str`.
 
 _Non-breaking changes:_
 

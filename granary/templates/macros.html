@@ -16,7 +16,7 @@ each macro strip whitespace.
 {% macro value(val, sanitize=True) %}{% filter trim %}
 {% if val is mapping and val.html %}
   {% if sanitize %}
-    {% filter sanitize %}{{ val.html|safe }}{% endfilter %}
+    {{ val.html|sanitize }}
   {% else %}
     {{ val.html|safe }}
   {% endif %}
