@@ -768,8 +768,9 @@ class Twitter(source.Source):
     content = self.truncate(content, obj.get('url'), include_link, type=type,
                             quote_url=quote_tweet_url)
 
-    # linkify defaults to Twitter's link shortening behavior
-    preview_content = util.linkify(content, pretty=True, skip_bare_cc_tlds=True)
+    # linkify defaults to Twitter's link shortening behavior. str() because
+    # before Python 3.12, re.sub on Markup escapes template replacements.
+    preview_content = str(util.linkify(content, pretty=True, skip_bare_cc_tlds=True))
     preview_content = MENTION_RE.sub(
       r'\1<a href="https://twitter.com/\2">@\2</a>', preview_content)
     # Twitter hashtag details:
