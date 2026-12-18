@@ -1021,6 +1021,7 @@ class MastodonTest(testutil.TestCase):
         ('foo ☕ @alice', 'foo ☕ <a href="http://foo.com/@alice">@alice</a>'),
         ('foo @alice@x.com ☕', 'foo <a href="https://x.com/@alice">@alice</a> ☕'),
         ('link asdf.com', 'link <a href="http://asdf.com">asdf.com</a>'),
+        ('x &lt;b&gt; @alice', 'x &lt;b&gt; <a href="http://foo.com/@alice">@alice</a>'),
       ):
       obj = copy.deepcopy(OBJECT)
       obj['content'] = content
@@ -1292,6 +1293,11 @@ class MastodonTest(testutil.TestCase):
     self.assertEqual('<span class="verb">follow</span> this user',
                      preview.description, preview.error_plain)
 
+  def test_create_unsupported_type_escapes_html(self):
+    result = self.mastodon.create({'objectType': 'activity', 'verb': '<b>'})
+    self.assertEqual('Cannot publish type=activity, verb=&lt;b&gt; to Mastodon',
+                     result.error_html)
+
   def test_create_follow_no_url(self):
     result = self.mastodon.create({
       'objectType': 'activity',
@@ -1315,6 +1321,18 @@ class MastodonTest(testutil.TestCase):
     self.assertTrue(result.abort)
     self.assertEqual(f'Could not find user https://foo.com/@nonexistent to follow.', result.error_plain)
     self.assertEqual(f'Could not find user <a href="https://foo.com/@nonexistent">foo.com/@nonexistent</a> to follow.', result.error_html)
+
+  def test_create_follow_not_found_escapes_html(self):
+    self.mock_get.return_value = requests_response({'accounts': []})
+
+    result = self.mastodon.create({
+      'objectType': 'activity',
+      'verb': 'follow',
+      'object': {'url': 'https://foo.com/@x<b>'},
+    })
+
+    self.assertTrue(result.abort)
+    self.assertEqual('Could not find user <a href="https://foo.com/@x">foo.com/@x</a>&lt;b&gt; to follow.', result.error_html)
 
   def test_preview_with_media(self):
     preview = self.mastodon.preview_create(MEDIA_OBJECT)

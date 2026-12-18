@@ -18,6 +18,7 @@ import socket
 import time
 import urllib.parse, urllib.request
 
+from markupsafe import Markup
 from oauth_dropins import twitter_auth
 from requests import RequestException
 from webutil import util
@@ -870,7 +871,7 @@ class Twitter(source.Source):
       return source.creation_result(
         abort=False,
         error_plain=f'Cannot publish type={type}, verb={verb} to Twitter',
-        error_html=f'Cannot publish type={type}, verb={verb} to Twitter')
+        error_html=Markup('Cannot publish type={type}, verb={verb} to Twitter').format(type=type, verb=verb))
 
     id_str = resp.get('id_str')
     if id_str:
@@ -1039,18 +1040,27 @@ class Twitter(source.Source):
     if not type:
       type, _ = mimetypes.guess_type(url, strict=False)
     if type and type not in types:
-      msg = f'Twitter only supports {label}; {util.pretty_link(url)} looks like {type}'
-      return source.creation_result(abort=True, error_plain=msg, error_html=msg)
+      return source.creation_result(
+        abort=True,
+        error_plain=f'Twitter only supports {label}; {url} looks like {type}',
+        error_html=Markup('Twitter only supports {label}; {link} looks like {type}').format(
+          label=label, link=util.pretty_link(url), type=type))
 
     length = resp.headers.get('Content-Length')
     if not util.is_int(length):
-      msg = f"Couldn't determine the size of {util.pretty_link(url)}"
-      return source.creation_result(abort=True, error_plain=msg, error_html=msg)
+      return source.creation_result(
+        abort=True,
+        error_plain=f"Couldn't determine the size of {url}",
+        error_html=Markup("Couldn't determine the size of {}").format(util.pretty_link(url)))
 
     length = int(length)
     if int(length) > max_size:
-      msg = f"Your {length // MB:.2f}MB file is larger than Twitter's {max_size // MB}MB limit: {util.pretty_link(url)}"
-      return source.creation_result(abort=True, error_plain=msg, error_html=msg)
+      size = f'{length // MB:.2f}'
+      return source.creation_result(
+        abort=True,
+        error_plain=f"Your {size}MB file is larger than Twitter's {max_size // MB}MB limit: {url}",
+        error_html=Markup("Your {size}MB file is larger than Twitter's {max}MB limit: {link}").format(
+          size=size, max=max_size // MB, link=util.pretty_link(url)))
 
   def delete(self, id):
     """Deletes a tweet. The authenticated user must have authored it.

@@ -15,6 +15,7 @@ import requests
 import mf2util
 import urllib.parse
 
+from markupsafe import Markup
 from oauth_dropins import flickr_auth
 from webutil import util
 
@@ -316,7 +317,7 @@ class Flickr(source.Source):
     return source.creation_result(
       abort=False,
       error_plain=f'Cannot publish type={type} to Flickr.',
-      error_html=f'Cannot publish type={type} to Flickr.')
+      error_html=Markup('Cannot publish type={} to Flickr.').format(type))
 
   def _get_person_tags(self, obj):
     """Extract person tags that refer to Flickr users.

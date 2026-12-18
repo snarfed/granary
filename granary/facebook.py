@@ -12,6 +12,7 @@ import urllib.error, urllib.parse, urllib.request
 
 from bs4.element import NavigableString, Tag
 import dateutil.parser
+from markupsafe import Markup
 import mf2util
 import oauth_dropins.facebook
 from webutil import util
@@ -676,14 +677,14 @@ class Facebook(source.Source):
       content += f'\n\n(Originally published at: {url})'
     preview_content = util.linkify(content)
     if video_url:
-      preview_content += f'<br /><br /><video controls src="{video_url}"><a href="{video_url}">this video</a></video>'
+      preview_content += Markup('<br /><br /><video controls src="{url}"><a href="{url}">this video</a></video>').format(url=video_url)
     elif image_url:
-      preview_content += f'<br /><br /><img src="{image_url}" />'
+      preview_content += Markup('<br /><br /><img src="{}" />').format(image_url)
     if people:
-      preview_content += '<br /><br /><em>with %s</em>' % ', '.join(
-        '<a href="%s">%s</a>' % (
-          tag.get('url'), tag.get('displayName') or 'User %s' % tag['id'])
-        for tag in people)
+      preview_content += Markup('<br /><br /><em>with {}</em>').format(Markup(', ').join(
+        Markup('<a href="{url}">{name}</a>').format(
+          url=tag.get('url'), name=tag.get('displayName') or f"User {tag['id']}")
+        for tag in people))
     msg_data = collections.OrderedDict({'message': content.encode('utf-8')})
 
     if type == 'comment':
@@ -766,7 +767,7 @@ class Facebook(source.Source):
         return source.creation_result(
           abort=True,
           error_plain="That's a recurring event. Please RSVP to a specific instance!",
-          error_html='<a href="%s">That\'s a recurring event.</a> Please RSVP to a specific instance!' % base_url)
+          error_html=Markup('<a href="{}">That\'s a recurring event.</a> Please RSVP to a specific instance!').format(base_url))
 
       # TODO: event invites
       if preview:
@@ -829,7 +830,7 @@ class Facebook(source.Source):
       return source.creation_result(
         abort=False,
         error_plain=f'Cannot publish type={type}, verb={verb} to Facebook',
-        error_html=f'Cannot publish type={type}, verb={verb} to Facebook')
+        error_html=Markup('Cannot publish type={type}, verb={verb} to Facebook').format(type=type, verb=verb))
 
     if 'url' not in resp:
       resp['url'] = base_url

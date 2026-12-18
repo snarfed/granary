@@ -20,6 +20,7 @@ from bs4 import BeautifulSoup
 from io import BytesIO
 from lexrpc import Client
 from lexrpc.base import AT_URI_RE, Base, LANG_RE, ValidationError
+from markupsafe import Markup
 from multiformats import CID
 from oauth_dropins import bluesky as oauth_bluesky
 from pymediainfo import MediaInfo
@@ -2820,7 +2821,7 @@ def _to_as1_actor(obj, *, type, uri, repo_did, repo_handle, pds, client):
       links.append(link_as1)
       urls.append(url)
 
-  desc = html.escape(obj.get('description') or '')
+  desc = obj.get('description') or ''
   summary = whitespace_to_html(util.linkify(desc, pretty=True), escape=False)
   urls.extend(util.extract_links(summary))
 
@@ -3915,7 +3916,7 @@ class Bluesky(Source):
       return creation_result(
         abort=False,
         error_plain=f'Cannot publish type={type}, verb={verb} to Bluesky',
-        error_html=f'Cannot publish type={type}, verb={verb} to Bluesky')
+        error_html=Markup('Cannot publish type={type}, verb={verb} to Bluesky').format(type=type, verb=verb))
 
     result = self.write_record(from_as1(obj, client=self, validate=validate),
                                 rkey=rkey, validate=validate is not False)

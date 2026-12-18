@@ -224,6 +224,19 @@ class MeetupTest(testutil.TestCase):
         self.assertIn('From Meetup: 498 error: foo biff', result.error_plain)
         self.assertIn('From Meetup: 498 error: foo biff', result.error_html)
 
+    def test_create_rsvp_api_error_escapes_html(self):
+        body = json_dumps({'errors': [{'code': '0', 'message': 'foo <b>'}]})
+        url = 'https://api.meetup.com/PHPMiNDS-in-Nottingham/events/264008439/rsvps'
+        err = urllib.error.HTTPError(
+          url, 498, 'message', {},
+          urllib.request.addinfourl(io.StringIO(body), {}, url, 498))
+
+        with patch.object(util.urllib.request, 'urlopen', side_effect=err):
+            result = self.meetup.create(RSVP_ACTIVITY)
+
+        self.assertEqual('From Meetup: 498 error: foo <b>', result.error_plain)
+        self.assertEqual('From Meetup: 498 error: foo &lt;b&gt;', result.error_html)
+
     @testutil.head_returns_200
     def test_create_rsvp_with_invalid_url(self):
         for url in [
@@ -258,7 +271,7 @@ class MeetupTest(testutil.TestCase):
 
         self.assertTrue(result.abort)
         self.assertIn('Missing the post\'s url', result.error_plain)
-        self.assertIn('Missing the post\'s url', result.error_html)
+        self.assertIn('Missing the post&#39;s url', result.error_html)
 
     def test_create_rsvp_api_error(self):
         rsvp = copy.deepcopy(RSVP_ACTIVITY)
@@ -268,7 +281,7 @@ class MeetupTest(testutil.TestCase):
 
         self.assertTrue(result.abort)
         self.assertIn('Missing the post\'s url', result.error_plain)
-        self.assertIn('Missing the post\'s url', result.error_html)
+        self.assertIn('Missing the post&#39;s url', result.error_html)
 
     def test_to_as1_actor(self):
         self.assert_equals(ACTOR, self.meetup.to_as1_actor(USER_JSON))

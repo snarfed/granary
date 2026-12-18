@@ -333,6 +333,8 @@ _Breaking changes:_
 
 _Non-breaking changes:_
 
+* `create` and `preview_create` in all sources: HTML-escape remote and user-provided values in `CreationResult.error_html`.
+* `Facebook`, `Mastodon`, `Twitter`: `preview_create`: HTML-escape post text in previews.
 * `as1`:
   * Add new `merge_urls` function that merges new URLs into a list of `url`/`urls` values, replacing matching URLs and appending new ones.
   * Add new `get_rel_links` function that returns an object's `url`/`urls` links with `rel`s, eg [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
@@ -388,6 +390,8 @@ _Non-breaking changes:_
   * `web_url_to_farcaster_uri`: add `remote` kwarg that resolves `farcaster.xyz` cast URLs' shortened hashes to full hashes and FIDs via farcaster.xyz's unofficial client API.
 * `twitter`:
   * `create`, `preview`: allow media URLs whose `Content-Type` has parameters, eg `image/jpeg; charset=binary`.
+  `create`: media errors no longer include HTML links in `error_plain`.
+
 
 ### 12.0 - 2026-10-18
 

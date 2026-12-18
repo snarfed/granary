@@ -1115,6 +1115,14 @@ class GitHubTest(testutil.TestCase):
     self.assertTrue(result.abort)
     self.assertEqual("""No tags in [three] matched <a href="https://github.com/foo/bar/issues/456">foo/bar#456</a>'s existing labels [one, two].""", result.error_html, result)
 
+  def test_create_add_label_no_matching_escapes_html(self):
+    self.mock_post.return_value = get_labels_graphql_response(['<i>'])
+
+    activity = copy.deepcopy(TAG_ACTIVITY)
+    activity['object'] = [{'displayName': '&lt;b&gt;'}]
+    result = self.gh.create(activity)
+    self.assertEqual("""No tags in [&lt;b&gt;] matched <a href="https://github.com/foo/bar/issues/456">foo/bar#456</a>'s existing labels [].""", result.error_html, result)
+
   def test_create_preserves_linked_urls(self):
     self.assert_equals(
       'x [http://foo/bar](http://foo/bar) y',

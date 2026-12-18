@@ -1806,8 +1806,8 @@ class TwitterTest(testutil.TestCase):
       'fragment <a href="http://foo.co/#bar">foo.co/#bar</a>',
       'exactly twenty chars',
       'just over twenty' + dots,
-      'HTML\nh & h',
-      'to <a href="https://twitter.com/schnarfed">@schnarfed</a>\'s user',
+      'HTML\nh &amp; h',
+      'to <a href="https://twitter.com/schnarfed">@schnarfed</a>&#39;s user',
       'a <a href="https://twitter.com/hashtag/hashyytag">#hashyytag</a>',
     )
 
@@ -1841,7 +1841,7 @@ indiewebcamp.com/2014-review#Indie_Term_Re-use
 
     preview = """\
 Despite names,
-ind.ie&indie.vc are NOT <a href="https://twitter.com/hashtag/indieweb">#indieweb</a> <a href="https://twitter.com/indiewebcamp">@indiewebcamp</a>
+ind.ie&amp;indie.vc are NOT <a href="https://twitter.com/hashtag/indieweb">#indieweb</a> <a href="https://twitter.com/indiewebcamp">@indiewebcamp</a>
 <a title="indiewebcamp.com/2014-review#Indie_Term_Re-use" href="http://indiewebcamp.com/2014-review#Indie_Term_Re-use">indiewebcamp.com/2014-review#In...</a>
 <a href="https://twitter.com/iainspad">@iainspad</a> <a href="https://twitter.com/sashtown">@sashtown</a> <a href="https://twitter.com/thomatronic">@thomatronic</a> (ttk.me t4_81)"""
 
@@ -2329,7 +2329,7 @@ ind.ie&indie.vc are NOT <a href="https://twitter.com/hashtag/indieweb">#indieweb
 
     preview = self.twitter.preview_create(obj)
     self.assertEqual('<span class="verb">tweet</span>:', preview.description)
-    self.assertEqual(content, preview.content)
+    self.assertEqual('i&#39;m going to a thing', preview.content)
 
   def test_create_rsvp_without_content_error(self):
     for fn in self.twitter.create, self.twitter.preview_create:
@@ -2344,6 +2344,11 @@ ind.ie&indie.vc are NOT <a href="https://twitter.com/hashtag/indieweb">#indieweb
       self.assertIsNone(result.content)
       for msg in result.error_plain, result.error_html:
         self.assertIn('Cannot publish type=activity, verb=react', msg)
+
+  def test_create_unsupported_type_escapes_html(self):
+    result = self.twitter.create({'objectType': 'activity', 'verb': '<b>'})
+    self.assertEqual('Cannot publish type=activity, verb=&lt;b&gt; to Twitter',
+                     result.error_html)
 
   def test_create_non_twitter_reply(self):
     self.urlopen_returns({})
@@ -2407,7 +2412,7 @@ ind.ie&indie.vc are NOT <a href="https://twitter.com/hashtag/indieweb">#indieweb
 
     preview = self.twitter.preview_create(activity)
     self.assertEqual('<span class="verb">tweet</span>:', preview.description)
-    self.assertEqual(content, preview.content)
+    self.assertEqual('i&#39;m bookmarking a thing', preview.content)
 
   def test_create_with_multiple_photos(self):
     self.twitter.TRUNCATE_TEXT_LENGTH = 140
@@ -2552,6 +2557,20 @@ the caption. extra long so we can check that it accounts for the pic-twitter-com
       self.assertIn('Twitter only supports JPG, PNG, GIF, and WEBP images;', msg)
       self.assertIn('looks like image/tiff', msg)
     self.assert_urlopen('http://my/picture.tiff')
+
+  def test_create_with_photo_wrong_type_escapes_html(self):
+    obj = {
+      'objectType': 'note',
+      'image': {'url': 'http://my/picture.tiff'},
+    }
+    self.urlopen_returns('', headers={
+      'Content-Length': '3',
+      'Content-Type': 'image/<b>',
+    })
+    ret = self.twitter.create(obj)
+    self.assertTrue(ret.abort)
+    self.assertEqual('Twitter only supports JPG, PNG, GIF, and WEBP images; http://my/picture.tiff looks like image/<b>', ret.error_plain)
+    self.assertEqual('Twitter only supports JPG, PNG, GIF, and WEBP images; <a href="http://my/picture.tiff">my/picture.tiff</a> looks like image/&lt;b&gt;', ret.error_html)
 
   def test_create_with_photo_with_alt(self):
     obj = {

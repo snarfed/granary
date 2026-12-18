@@ -3,6 +3,7 @@ import copy
 import re
 from unittest.mock import patch
 
+from markupsafe import Markup
 from webutil import testutil, util
 
 from .. import facebook
@@ -453,6 +454,8 @@ Watching  \t waves
 
     self.assertEqual('foo<br />ba > r',
                      whitespace_to_html('foo\nba > r', escape=False))
+    self.assertEqual('foo<br />&nbsp;&nbsp;<b>x</b>',
+                     whitespace_to_html(Markup('foo\n  <b>x</b>'), escape=False))
 
   def test_embed_actor_sanitizes_html(self):
     result = Source.embed_actor({

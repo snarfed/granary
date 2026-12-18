@@ -13,6 +13,7 @@ import logging
 import re
 import urllib.parse
 
+from markupsafe import Markup
 import requests
 from webutil import util
 from webutil.util import json_dumps, json_loads
@@ -699,7 +700,8 @@ class GitHub(source.Source):
 
       existing_labels = self.existing_labels(owner, repo)
       labels = sorted(tags & existing_labels)
-      issue_link = f'<a href="{base_url}">{owner}/{repo}#{number}</a>'
+      issue_link = Markup('<a href="{url}">{owner}/{repo}#{number}</a>').format(
+        url=base_url, owner=owner, repo=repo, number=number)
       if not labels:
         safe_tags = ', '.join(util.parse_html(t).get_text(' ', strip=True)
                               for t in sorted(tags))
@@ -707,7 +709,8 @@ class GitHub(source.Source):
                                 for l in sorted(existing_labels))
         return source.creation_result(
           abort=True,
-          error_html=f"No tags in [{safe_tags}] matched {issue_link}'s existing labels [{safe_labels}].")
+          error_html=Markup("No tags in [{tags}] matched {issue_link}'s existing labels [{labels}].").format(
+            tags=safe_tags, issue_link=issue_link, labels=safe_labels))
 
       if preview:
         safe_label_list = ', '.join(util.parse_html(l).get_text(' ', strip=True)

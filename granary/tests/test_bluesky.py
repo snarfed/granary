@@ -8185,6 +8185,11 @@ class BlueskyTest(testutil.TestCase):
           'record': reply_bsky,
         })
 
+  def test_create_unsupported_type_escapes_html(self):
+    result = self.bs.create({'objectType': 'activity', 'verb': '<b>'})
+    self.assertEqual('Cannot publish type=activity, verb=&lt;b&gt; to Bluesky',
+                     result.error_html)
+
   def test_create_reply_to_non_bluesky_error(self):
     resp = self.bs.create({
       **REPLY_AS['object'],
@@ -8192,6 +8197,7 @@ class BlueskyTest(testutil.TestCase):
     })
     self.assertTrue(resp.abort)
     self.assertEqual("inReplyTo [{'id': 'https://snarfed.org/post'}] doesn't look like Bluesky/ATProto", resp.error_plain)
+    self.assertEqual('inReplyTo [{&#39;id&#39;: &#39;<a href="https://snarfed.org/post">snarfed.org/post</a>&#39;}] doesn&#39;t look like Bluesky/ATProto', resp.error_html)
 
   @patch.object(util.session, 'post', return_value=requests_response({
     'uri': 'at://did:plc:me/app.bsky.feed.post/abc123',

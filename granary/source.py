@@ -186,7 +186,8 @@ def whitespace_to_html(val, escape=True):
   lines = []
   for line in val.split('\n'):
     stripped = line.lstrip(' ')
-    lines.append('&nbsp;' * (len(line) - len(stripped)) + stripped)
+    # not +, since str + Markup escapes the str
+    lines.append(f"{'&nbsp;' * (len(line) - len(stripped))}{stripped}")
 
   return '<br />'.join(lines)
 

@@ -12,6 +12,7 @@ import logging
 import re
 from urllib.parse import quote, unquote, urljoin
 
+from markupsafe import Markup
 from requests import HTTPError, JSONDecodeError, RequestException
 from webutil import util
 from webutil.util import json_dumps, json_loads
@@ -896,10 +897,9 @@ class Mastodon(source.Source):
       url = urljoin(instance, '/@' + username)
       return f'<a href="{url}">@{username}</a>'
 
-    preview_content = MENTION_RE.sub(linkify_mention, content)
-
     # linkify (defaults to twitter's behavior)
-    preview_content = util.linkify(preview_content, pretty=True, skip_bare_cc_tlds=True)
+    preview_content = util.linkify(content, pretty=True, skip_bare_cc_tlds=True)
+    preview_content = MENTION_RE.sub(linkify_mention, preview_content)
     tags_url = urljoin(self.instance, '/tags')
     # if we ever need to revise this hashtag regexp, we could use Mastodon's:
     # https://github.com/tootsuite/mastodon/blob/915f3712ae7ae44c0cbe50c9694c25e3ee87a540/app/models/tag.rb#L28-L30
@@ -992,7 +992,7 @@ class Mastodon(source.Source):
       return source.creation_result(
         abort=False,
         error_plain=f'Cannot publish type={type}, verb={verb} to Mastodon',
-        error_html=f'Cannot publish type={type}, verb={verb} to Mastodon')
+        error_html=Markup('Cannot publish type={type}, verb={verb} to Mastodon').format(type=type, verb=verb))
 
     if 'url' not in resp:
       resp['url'] = base_url

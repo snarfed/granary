@@ -1044,11 +1044,9 @@ def _prepare_content(obj, synthesize_content=True, render_attachments=False,
     else:
       segments = [(text.replace('\n', '<br />\n'), url) for text, url in segments]
 
-  # linkify embedded links. ignore the "mention" tags that we added ourselves.
-  # TODO: fix the bug in test_linkify_broken() in webutil/tests/test_util.py, then
-  # uncomment this.
-  # if content:
-  #   content = util.linkify(content)
+  # TODO: linkify bare URLs in content. util.linkify only takes plain text, and
+  # content may be HTML, so this would need to parse it and linkify only text
+  # nodes outside <a> tags, including the mention links we added above.
 
   # the image field. may be multiply valued.
   images = []

@@ -2954,6 +2954,16 @@ cc Sam G, Michael M<br />""", preview.description)
     self.assertTrue(preview.abort)
     self.assertIn(expected, preview.error_plain)
 
+  def test_create_rsvp_multi_instance_event_error_escapes_url(self):
+    self.mock_urlopen.side_effect = [
+      UrlopenResult(200, json_dumps(MULTI_EVENT)),
+    ]
+
+    rsvp = copy.deepcopy(RSVP_YES_OBJ)
+    rsvp['inReplyTo'] = [{'url': 'https://www.facebook.com/234/?a="b'}]
+    result = self.fb.create(rsvp)
+    self.assertEqual('<a href="https://www.facebook.com/234/?a=&#34;b">That\'s a recurring event.</a> Please RSVP to a specific instance!', result.error_html)
+
   def test_create_rsvp_multi_instance_event_error(self):
     """Facebook API doesn't allow RSVPing to multi-instance aka recurring events."""
     self.mock_urlopen.side_effect = [
@@ -3007,6 +3017,11 @@ cc Sam G, Michael M<br />""", preview.description)
       self.assertTrue(result.abort)
       self.assertIn('Cannot publish shares', result.error_plain)
       self.assertIn('Cannot publish', result.error_html)
+
+  def test_create_unsupported_type_escapes_html(self):
+    result = self.fb.create({'objectType': 'activity', 'verb': '<b>'})
+    self.assertEqual('Cannot publish type=activity, verb=&lt;b&gt; to Facebook',
+                     result.error_html)
 
   def test_create_rsvp_without_in_reply_to(self):
     for rsvp in RSVP_YES_OBJ, RSVP_NO_OBJ, RSVP_MAYBE_OBJ, RSVP_INTERESTED_OBJ:
@@ -3062,6 +3077,15 @@ cc Sam G, Michael M<br />""", preview.description)
     self.assert_urlopen(API_ALBUMS % 'me')
     self.assert_urlopen(API_PUBLISH_PHOTO,
                         data='message=my+caption&url=http%3A%2F%2Fmy%2Fpictur%C3%A9')
+
+  def test_preview_with_photo_escapes_html(self):
+    preview = self.fb.preview_create({
+      'objectType': 'note',
+      'content': 'a &lt;b&gt;',
+      'image': {'url': 'http://my/pic"ture'},
+    })
+    self.assertEqual('a &lt;b&gt;<br /><br /><img src="http://my/pic&#34;ture" />',
+                     preview.content)
 
   def test_create_with_photo_uses_timeline_photos_album(self):
     """https://github.com/snarfed/bridgy/issues/571"""

@@ -773,6 +773,10 @@ class FlickrTest(testutil.TestCase):
 
     self.assertEqual(file_content, call.kwargs['files']['photo'].read())
 
+  def test_create_unsupported_type_escapes_html(self):
+    result = self.flickr.create({'objectType': '<b>'})
+    self.assertEqual('Cannot publish type=&lt;b&gt; to Flickr.', result.error_html)
+
   def test_create_photo_success(self):
     """Check that successfully uploading an image returns the expected
     response.
