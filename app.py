@@ -224,7 +224,8 @@ def demo():
 
 @app.route('/url', methods=('GET', 'HEAD'))
 @flask_util.headers(CACHE_CONTROL)
-@flask_util.cached(cache, timeout=CACHE_EXPIRATION, http_5xx=True)
+@flask_util.cached(cache, timeout=CACHE_EXPIRATION,
+                   status_codes=tuple(range(200, 500)) + (502, 504))
 def url():
   """Handles URL requests from the interactive demo form on the front page.
 
