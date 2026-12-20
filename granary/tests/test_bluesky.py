@@ -8760,11 +8760,13 @@ class BlueskyTest(testutil.TestCase):
       self.bs.upload_media([{'objectType': 'image', 'url': NEW_BLOB_URL}]))
     self.assertEqual(b'pic data', mock_post.call_args.kwargs['data'])
 
-  @patch.object(bluesky, 'MAX_MEDIA_SIZE_BYTES', new=7)
   @patch.object(util.session, 'post')
-  @patch.object(util.session, 'get', return_value=requests_response(
-    b'pic data', headers={'Content-Type': 'image/jpeg'}))
-  def test_create_with_too_big_image(self, _, mock_post):
+  @patch.object(util.session, 'get')
+  def test_create_with_too_big_image(self, mock_get, mock_post):
+    max_size = LEXRPC.defs['app.bsky.embed.images#image']['properties']['image']['maxSize']
+    mock_get.return_value = requests_response(
+      b'x' * (max_size + 1), headers={'Content-Type': 'image/jpeg'})
+
     with self.assertRaises(ValueError):
       self.bs.create(POST_AS_IMAGES['object'])
 

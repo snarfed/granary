@@ -3904,7 +3904,9 @@ class Bluesky(Source):
                                description=preview_description)
 
       else:
-        blobs, aspects = self.upload_media(images, existing=blobs)
+        # PDSes enforce this, even though the AppView doesn't
+        max_image = LEXRPC.defs['app.bsky.embed.images#image']['properties']['image']['maxSize']
+        blobs, aspects = self.upload_media(images, existing=blobs, max_size=max_image)
         # external embed thumbs are best effort. if a thumbnail image can't be
         # fetched or is too big, post without it instead of failing
         max_thumb = LEXRPC.defs['app.bsky.embed.external#external']['properties']['thumb']['maxSize']
