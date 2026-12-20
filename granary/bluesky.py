@@ -4031,14 +4031,16 @@ class Bluesky(Source):
         has already been uploaded. These URLs are skipped and included as is in
         the returned existing.
       max_size (int): optional maximum size in bytes, eg a lexicon blob field's
-        ``maxSize``
+        ``maxSize``. Capped at :const:`MAX_MEDIA_SIZE_BYTES`, which is also the
+        default.
 
     Returns:
       (dict mapping string URL to dict blob, dict mapping string URL to (int width, int height)) tuple:
 
     Raises:
-      ValueError: if a media file is over ``max_size``
+      ValueError: if a media file is over the size limit
     """
+    limit = min(max_size or MAX_MEDIA_SIZE_BYTES, MAX_MEDIA_SIZE_BYTES)
     blobs = dict(existing or {})
     aspects = {}
 
@@ -4049,9 +4051,9 @@ class Bluesky(Source):
 
       with util.requests_get(url, stream=True) as fetch:
         fetch.raise_for_status()
-        data = util.FileLimiter(fetch.raw, MAX_MEDIA_SIZE_BYTES).read()
-        if max_size and (size := len(data)) > max_size:
-          raise ValueError(f'{url} size {size} is over maxSize {max_size}')
+        data = fetch.raw.read(limit + 1)
+        if len(data) > limit:
+          raise ValueError(f'{url} is over the {limit} byte limit')
         uploaded = self.upload_file(data, fetch.headers.get('Content-Type', ''))
 
       blobs[url] = {

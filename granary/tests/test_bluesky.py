@@ -8749,6 +8749,38 @@ class BlueskyTest(testutil.TestCase):
         }, self.bs.upload_file(data, 'image/jpeg'))
         self.assertEqual(image, mock_post.call_args.kwargs['data'])
 
+  @patch.object(bluesky, 'MAX_MEDIA_SIZE_BYTES', new=8)
+  @patch.object(util.session, 'post',
+                return_value=requests_response({'blob': NEW_BLOB}))
+  @patch.object(util.session, 'get', return_value=requests_response(
+    b'pic data', headers={'Content-Type': 'image/jpeg'}))
+  def test_upload_media_at_max_size(self, _, mock_post):
+    self.assert_equals(
+      ({NEW_BLOB_URL: NEW_BLOB}, {}),
+      self.bs.upload_media([{'objectType': 'image', 'url': NEW_BLOB_URL}]))
+    self.assertEqual(b'pic data', mock_post.call_args.kwargs['data'])
+
+  @patch.object(bluesky, 'MAX_MEDIA_SIZE_BYTES', new=7)
+  @patch.object(util.session, 'post')
+  @patch.object(util.session, 'get', return_value=requests_response(
+    b'pic data', headers={'Content-Type': 'image/jpeg'}))
+  def test_create_with_too_big_image(self, _, mock_post):
+    with self.assertRaises(ValueError):
+      self.bs.create(POST_AS_IMAGES['object'])
+
+    mock_post.assert_not_called()
+
+  @patch.object(bluesky, 'MAX_MEDIA_SIZE_BYTES', new=7)
+  @patch.object(util.session, 'post')
+  @patch.object(util.session, 'get', return_value=requests_response(
+    b'pic data', headers={'Content-Type': 'image/jpeg'}))
+  def test_upload_media_max_size_over_global_max(self, _, mock_post):
+    with self.assertRaises(ValueError):
+      self.bs.upload_media([{'objectType': 'image', 'url': NEW_BLOB_URL}],
+                           max_size=100)
+
+    mock_post.assert_not_called()
+
   @patch.object(arroba.util.MediaInfo, 'parse', side_effect=RuntimeError('foo'))
   @patch.object(util.session, 'post',
                 return_value=requests_response({'blob': NEW_BLOB}))
