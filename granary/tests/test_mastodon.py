@@ -1389,9 +1389,9 @@ class MastodonTest(testutil.TestCase):
     self.assertEqual({}, self.mock_post.call_args_list[1].kwargs['data'])
     self.assert_post(API_STATUSES, json={'status': 'foo ☕ bar', 'media_ids': ['a', 'b']})
     self.assertEqual(
-      b'pic 2', self.mock_post.call_args_list[0].kwargs['files']['file'].read())
+      b'pic 2', self.mock_post.call_args_list[0].kwargs['files']['file'][1].read())
     self.assertEqual(
-      b'pic 1', self.mock_post.call_args_list[1].kwargs['files']['file'].read())
+      b'pic 1', self.mock_post.call_args_list[1].kwargs['files']['file'][1].read())
 
   def test_create_with_too_many_media(self):
     image_urls = [f'http://my/picture/{i}' for i in range(mastodon.MAX_MEDIA)]
@@ -1439,9 +1439,53 @@ class MastodonTest(testutil.TestCase):
       self.assertEqual({}, c.kwargs['data'])
     self.assert_post(API_STATUSES, json={'status': '', 'media_ids': ['0', '1', '2', '3']})
     self.assertEqual(
-      b'vid', self.mock_post.call_args_list[0].kwargs['files']['file'].read())
+      b'vid', self.mock_post.call_args_list[0].kwargs['files']['file'][1].read())
     for c in self.mock_post.call_args_list[1:mastodon.MAX_MEDIA]:
-      self.assertEqual(b'pic', c.kwargs['files']['file'].read())
+      self.assertEqual(b'pic', c.kwargs['files']['file'][1].read())
+
+  def test_upload_file(self):
+    self.mock_post.return_value = requests_response({
+      'id': '123',
+      'type': 'video',
+      'url': 'http://foo.com/media/123.mp4',
+      'description': 'a fun video',
+      'meta': {
+        'original': {
+          'width': 640,
+          'height': 480,
+          'duration': 5.5,
+        },
+      },
+    })
+
+    self.assert_equals({
+      'id': '123',
+      'url': 'http://foo.com/media/123.mp4',
+      'width': 640,
+      'height': 480,
+      'duration': 5.5,
+    }, self.mastodon.upload_file(b'vid data', 'video/mp4', alt='a fun video'))
+
+    self.assert_post(API_MEDIA, data={'description': 'a fun video'},
+                     files={'file': ('file', b'vid data', 'video/mp4')})
+
+  def test_upload_file_minimal(self):
+    # url is null if the server is still processing the file
+    self.mock_post.return_value = requests_response(
+      {'id': '123', 'url': None, 'meta': None})
+
+    self.assert_equals({'id': '123'},
+                       self.mastodon.upload_file(b'pic data', 'image/jpeg'))
+
+    self.assert_post(API_MEDIA, data={},
+                     files={'file': ('file', b'pic data', 'image/jpeg')})
+
+  def test_upload_file_error(self):
+    self.mock_post.return_value = requests_response(
+      {'error': 'Validation failed'}, status=422)
+
+    with self.assertRaises(HTTPError):
+      self.mastodon.upload_file(b'pic data', 'image/jpeg')
 
   def test_delete(self):
     with patch.object(util.session, 'delete',

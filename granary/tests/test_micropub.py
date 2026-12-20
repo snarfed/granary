@@ -12,6 +12,7 @@ from ..micropub import Micropub
 from ..source import CreationResult
 
 ENDPOINT = 'http://mp.example/micropub'
+MEDIA_ENDPOINT = 'http://mp.example/media'
 TOKEN = 'towkin'
 
 
@@ -20,12 +21,13 @@ class MicropubTest(testutil.TestCase):
   def setUp(self):
     super().setUp()
     self.micropub = Micropub(ENDPOINT, TOKEN)
+    self.mock_get = self.start_patch(util.session, 'get')
     self.mock_post = self.start_patch(util.session, 'post')
 
-  def assert_post(self, **kwargs):
+  def assert_post(self, url=ENDPOINT, **kwargs):
     self.mock_post.assert_called_once()
     args, call_kwargs = self.mock_post.call_args
-    self.assertEqual((ENDPOINT,), args)
+    self.assertEqual((url,), args)
     self.assertEqual(f'Bearer {TOKEN}', call_kwargs['headers']['Authorization'])
     for key, val in kwargs.items():
       self.assert_equals(val, call_kwargs[key])
@@ -344,3 +346,57 @@ class MicropubTest(testutil.TestCase):
       {'error': 'not_found'}, status=404)
     with self.assertRaises(HTTPError):
       self.micropub.delete('http://my/post')
+
+  def test_upload_file(self):
+    self.mock_get.return_value = requests_response({'media-endpoint': MEDIA_ENDPOINT})
+    self.mock_post.return_value = requests_response(
+      '', status=201, headers={'Location': 'http://my/photo.jpg'})
+
+    self.assertEqual({'id': 'http://my/photo.jpg', 'url': 'http://my/photo.jpg'},
+                     self.micropub.upload_file(b'pic data', 'image/jpeg', alt='a pic'))
+    self.assertEqual(MEDIA_ENDPOINT, self.micropub.media_endpoint)
+
+    self.mock_get.assert_called_once()
+    args, kwargs = self.mock_get.call_args
+    self.assertEqual((ENDPOINT,), args)
+    self.assertEqual({'q': 'config'}, kwargs['params'])
+    self.assertEqual(f'Bearer {TOKEN}', kwargs['headers']['Authorization'])
+
+    self.assert_post(url=MEDIA_ENDPOINT, files={
+      'file': ('file.jpg', b'pic data', 'image/jpeg'),
+    })
+
+  def test_upload_file_endpoint_in_constructor(self):
+    self.micropub = Micropub(ENDPOINT, TOKEN, media_endpoint=MEDIA_ENDPOINT)
+    self.mock_post.return_value = requests_response(
+      '', status=201, headers={'Location': 'http://my/video.mp4'})
+
+    self.assertEqual({'id': 'http://my/video.mp4', 'url': 'http://my/video.mp4'},
+                     self.micropub.upload_file(b'vid data', 'video/mp4'))
+    self.mock_get.assert_not_called()
+    self.assert_post(url=MEDIA_ENDPOINT, files={
+      'file': ('file.mp4', b'vid data', 'video/mp4'),
+    })
+
+  def test_upload_file_no_media_endpoint(self):
+    self.mock_get.return_value = requests_response({'syndicate-to': []})
+
+    with self.assertRaises(NotImplementedError):
+      self.micropub.upload_file(b'pic data', 'image/jpeg')
+
+    self.mock_post.assert_not_called()
+
+  def test_upload_file_no_location(self):
+    self.micropub = Micropub(ENDPOINT, TOKEN, media_endpoint=MEDIA_ENDPOINT)
+    self.mock_post.return_value = requests_response('', status=201)
+
+    with self.assertRaises(ValueError):
+      self.micropub.upload_file(b'pic data', 'image/jpeg')
+
+  def test_upload_file_error(self):
+    self.micropub = Micropub(ENDPOINT, TOKEN, media_endpoint=MEDIA_ENDPOINT)
+    self.mock_post.return_value = requests_response(
+      {'error': 'invalid_request'}, status=413)
+
+    with self.assertRaises(HTTPError):
+      self.micropub.upload_file(b'pic data', 'image/jpeg')

@@ -3,6 +3,7 @@
 Micropub spec: https://micropub.spec.indieweb.org/
 """
 import logging
+import mimetypes
 
 from oauth_dropins import indieauth
 from webutil import util
@@ -26,18 +27,23 @@ class Micropub(Source):
   DOMAIN = None
   BASE_URL = None
 
-  def __init__(self, endpoint, access_token, **requests_kwargs):
+  def __init__(self, endpoint, access_token, media_endpoint=None,
+               **requests_kwargs):
     """Constructor.
 
     Args:
       endpoint (str): Micropub endpoint URL
       access_token (str): OAuth Bearer token
-      requests_kwargs (dict): passed to :func:`requests.post`
+      media_endpoint (str): optional media endpoint URL. If not provided,
+        :meth:`upload_file` discovers it.
+      requests_kwargs (dict): passed to :func:`requests.get` and
+        :func:`requests.post`
     """
     assert endpoint
     assert access_token
     self.endpoint = endpoint
     self.access_token = access_token
+    self.media_endpoint = media_endpoint
     self.requests_kwargs = requests_kwargs
 
   @classmethod
@@ -60,9 +66,11 @@ class Micropub(Source):
     return cls(endpoint, auth_entity.access_token(), **kwargs)
 
   def _post(self, data):
+    return self._request(util.requests_post, self.endpoint, json=data)
+
+  def _request(self, fn, url, **kwargs):
     headers = {'Authorization': f'Bearer {self.access_token}'}
-    resp = util.requests_post(self.endpoint, json=data, headers=headers,
-                              **self.requests_kwargs)
+    resp = fn(url, headers=headers, **kwargs, **self.requests_kwargs)
 
     try:
       resp.raise_for_status()
@@ -176,6 +184,42 @@ class Micropub(Source):
       props.pop('content', None)
 
     return mf2
+
+  def upload_file(self, data, mime_type, alt=None):
+    """Uploads a file to the media endpoint.
+
+    https://micropub.spec.indieweb.org/#media-endpoint
+
+    Discovers the media endpoint with a ``q=config`` query if necessary.
+
+    Args:
+      data (bytes or file-like object)
+      mime_type (str)
+      alt (str): ignored, since Micropub alt text goes in the post
+
+    Returns:
+      dict: AS1 media object with ``id`` and ``url``, both the file's URL
+
+    Raises:
+      NotImplementedError: if the server doesn't have a media endpoint
+      ValueError: if the media endpoint doesn't return the file's URL
+    """
+    if not self.media_endpoint:
+      logger.info(f'Discovering media endpoint on {self.endpoint}')
+      config = self._request(util.requests_get, self.endpoint,
+                             params={'q': 'config'}).json()
+      if not (media_endpoint := config.get('media-endpoint')):
+        raise NotImplementedError(f'{self.endpoint} has no media endpoint')
+      logger.info(f'  got {media_endpoint}')
+      self.media_endpoint = media_endpoint
+
+    filename = 'file' + (mimetypes.guess_extension(mime_type) or '')
+    resp = self._request(util.requests_post, self.media_endpoint,
+                         files={'file': (filename, data, mime_type)})
+    if not (url := resp.headers.get('Location')):
+      raise ValueError(f"{self.media_endpoint} didn't return the uploaded file's URL")
+
+    return {'id': url, 'url': url}
 
   def delete(self, id):
     """Deletes a Micropub post.

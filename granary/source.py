@@ -534,6 +534,36 @@ class Source(object, metaclass=SourceMeta):
     """
     raise NotImplementedError()
 
+  def upload_file(self, data, mime_type, alt=None):
+    """Uploads a media file, eg an image or video, to attach to a post later.
+
+    Doesn't publish anything by itself.
+
+    Subclasses should override this.
+
+    Args:
+      data (bytes or file-like object)
+      mime_type (str)
+      alt (str): optional alt text. Ignored by sites that attach alt text to
+        posts, not to uploaded files.
+
+    Returns:
+      dict: AS1 media object. ``id`` is the silo's id for the file. ``url``,
+      ``mimeType``, ``size`` (bytes), ``width``, ``height``, and ``duration``
+      (seconds) are only included if we know them.
+
+    Raises:
+      NotImplementedError: if this source, or the user's server, doesn't support
+        uploading files
+      requests.RequestException: if the request fails, eg
+        :class:`requests.HTTPError` if the silo rejects the file because it's too
+        big or an unsupported type. We don't check size or type ourselves.
+      ValueError: if the silo's response is missing required data. Note that
+        :class:`requests.JSONDecodeError` is both this and
+        :class:`requests.RequestException`.
+    """
+    raise NotImplementedError()
+
   def delete(self, id):
     """Deletes a post.
 

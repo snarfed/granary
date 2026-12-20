@@ -16,14 +16,13 @@ import urllib.parse
 from urllib.parse import urlparse, urlunparse
 
 from arroba.did import resolve_handle
+import arroba.util
 from bs4 import BeautifulSoup
-from io import BytesIO
 from lexrpc import Client
 from lexrpc.base import AT_URI_RE, Base, LANG_RE, ValidationError
 from markupsafe import Markup
 from multiformats import CID
 from oauth_dropins import bluesky as oauth_bluesky
-from pymediainfo import MediaInfo
 import requests
 from requests_oauth2client import OAuth2AccessTokenAuth, TokenSerializer
 from webutil import util
@@ -4050,24 +4049,59 @@ class Bluesky(Source):
 
       with util.requests_get(url, stream=True) as fetch:
         fetch.raise_for_status()
-        data = BytesIO(util.FileLimiter(fetch.raw, MAX_MEDIA_SIZE_BYTES).read())
-        if max_size and (size := data.getbuffer().nbytes) > max_size:
+        data = util.FileLimiter(fetch.raw, MAX_MEDIA_SIZE_BYTES).read()
+        if max_size and (size := len(data)) > max_size:
           raise ValueError(f'{url} size {size} is over maxSize {max_size}')
-        content_type = fetch.headers.get('Content-Type', '')
-        if content_type.startswith("image/"):
-          media_info = MediaInfo.parse(data)
-          tracks = media_info.video_tracks or media_info.image_tracks
-          if tracks:
-            aspects[url] = (tracks[0].width, tracks[0].height)
-          data.seek(0)
-        upload = self.client.com.atproto.repo.uploadBlob(
-          input=data,
-          headers={'Content-Type': content_type}
-        )
+        uploaded = self.upload_file(data, fetch.headers.get('Content-Type', ''))
 
-      blobs[url] = upload['blob']
+      blobs[url] = {
+        '$type': 'blob',
+        'ref': {'$link': uploaded['id']},
+        'mimeType': uploaded['mimeType'],
+        'size': uploaded['size'],
+      }
+      if 'width' in uploaded and 'height' in uploaded:
+        aspects[url] = (uploaded['width'], uploaded['height'])
 
     return blobs, aspects
+
+  def upload_file(self, data, mime_type, alt=None):
+    """Uploads a blob to the user's PDS.
+
+    The PDS may not serve the blob, ie the returned ``url`` may not work, until a
+    record references it.
+
+    Args:
+      data (bytes or file-like object)
+      mime_type (str)
+      alt (str): ignored, since ATProto alt text goes in the record
+
+    Returns:
+      dict: AS1 media object. ``id`` is the blob's CID. See
+      :meth:`Source.upload_file`.
+    """
+    if not isinstance(data, bytes):
+      data = data.read()
+
+    blob = self.client.com.atproto.repo.uploadBlob(
+      input=data, headers={'Content-Type': mime_type})['blob']
+    logger.info(f'Uploaded blob {blob}')
+
+    ret = {
+      'id': blob_cid(blob),
+      'url': blob_to_url(blob=blob, repo_did=self.did, pds=self.client.address),
+      'mimeType': blob['mimeType'],
+      'size': blob['size'],
+    }
+    if track := arroba.util.media_metadata(data):
+      ret.update(util.trim_nulls({
+        'width': track.width,
+        'height': track.height,
+        # media_metadata returns ms
+        'duration': track.duration / 1000 if track.duration else None,
+      }))
+
+    return ret
 
   def truncate(self, *args, type=None, **kwargs):
     """Thin wrapper around :meth:`Source.truncate` that sets default kwargs."""

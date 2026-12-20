@@ -380,6 +380,7 @@ _Non-breaking changes:_
     * Convert `rel_urls` with `rel` `alternate` or `canonical` and known types to [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls` ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
 * `micropub`:
   * Add `Micropub.update`.
+  * `Micropub`: add `media_endpoint` constructor kwarg.
 * `nostr`:
   * Convert [NIP-48](https://nips.nostr.com/48) `proxy` tags to/from AS1 `canonical` [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls`, with `mimeType` from the tag's protocol ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
   * `from_as1`:
@@ -389,6 +390,8 @@ _Non-breaking changes:_
     * Convert bare image, video, and audio URLs in note content without `imeta` tags to `image`s and `attachments`, and remove them from `content`.
   * Add new `web_url_to_uri` function that converts web client URLs like `https://njump.me/alice@example.com` to `nostr:` URIs.
   * `id_for`: always serialize events as compact JSON, as [NIP-01](https://nips.nostr.com/1) requires. Previously, event ids depended on the installed JSON module's default separator characters.
+* `source`:
+  * Add new `Source.upload_file` method that uploads a media file's contents, implemented in `Bluesky`, `Mastodon`, `Micropub`, and `Pixelfed`.
 * `farcaster`:
   * `web_url_to_farcaster_uri`: add `remote` kwarg that resolves `farcaster.xyz` cast URLs' shortened hashes to full hashes and FIDs via farcaster.xyz's unofficial client API.
 * `twitter`:

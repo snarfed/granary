@@ -1084,22 +1084,46 @@ class Mastodon(source.Source):
       if not url or url in uploaded:
         continue
 
-      data = {}
-      alt = obj.get('displayName')
-      if alt:
-        data['description'] = util.ellipsize(alt, chars=MAX_ALT_LENGTH)
-
       # TODO: mime type check?
       with util.requests_get(url, stream=True) as fetch:
         fetch.raise_for_status()
-        upload = self._post(API_MEDIA, files={'file': fetch.raw}, data=data)
+        upload = self.upload_file(fetch.raw, util.content_type(fetch),
+                                  alt=obj.get('displayName'))
 
-      logger.info(f'Got: {upload}')
-      media_id = upload['id']
-      ids.append(media_id)
+      ids.append(upload['id'])
       uploaded.add(url)
 
     return ids
+
+  def upload_file(self, data, mime_type, alt=None):
+    """Uploads an image, video, or audio file.
+
+    https://docs.joinmastodon.org/methods/media/#v1
+
+    Args:
+      data (bytes or file-like object)
+      mime_type (str)
+      alt (str): optional alt text
+
+    Returns:
+      dict: AS1 media object. See :meth:`Source.upload_file`.
+    """
+    params = {}
+    if alt:
+      params['description'] = util.ellipsize(alt, chars=MAX_ALT_LENGTH)
+
+    media = self._post(API_MEDIA, files={'file': ('file', data, mime_type)},
+                       data=params)
+    logger.info(f'Got: {media}')
+
+    meta = (media.get('meta') or {}).get('original') or {}
+    return util.trim_nulls({
+      'id': media['id'],
+      'url': media.get('url'),
+      'width': meta.get('width'),
+      'height': meta.get('height'),
+      'duration': meta.get('duration'),
+    })
 
   def delete(self, id):
     """Deletes a toot. The authenticated user must have authored it.

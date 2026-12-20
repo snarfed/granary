@@ -11,6 +11,7 @@ from unittest.mock import ANY, MagicMock, patch
 from urllib.parse import urljoin
 
 import arroba.did
+import arroba.util
 from dns.exception import DNSException
 from lexrpc import Client
 from lexrpc.base import AT_URI_RE, ValidationError
@@ -8707,6 +8708,62 @@ class BlueskyTest(testutil.TestCase):
     self.assertIn('alt text', preview.content)
     self.assertNotIn('<script>', preview.content)
     self.assertNotIn('alert', preview.content)
+
+  @patch.object(util.session, 'post',
+                return_value=requests_response({'blob': NEW_BLOB}))
+  def test_upload_file(self, mock_post):
+    cid = NEW_BLOB['ref']['$link']
+    self.assert_equals({
+      'id': cid,
+      'url': f'https://bsky.social/xrpc/com.atproto.sync.getBlob?did=did:dy:d&cid={cid}',
+      'mimeType': 'image/jpeg',
+      'size': 154296,
+    }, self.bs.upload_file(b'pic data', 'image/jpeg', alt='a pic'))
+
+    mock_post.assert_called_once_with(
+      'https://bsky.social/xrpc/com.atproto.repo.uploadBlob',
+      json=None, data=b'pic data', auth=None, headers={
+        'Authorization': 'Bearer towkin',
+        'Content-Type': 'image/jpeg',
+        'User-Agent': util.user_agent,
+      })
+
+  @patch.object(util.session, 'post',
+                return_value=requests_response({'blob': NEW_BLOB}))
+  def test_upload_file_dimensions(self, mock_post):
+    image_path = os.path.join(os.path.dirname(__file__), 'testdata/image.jpg')
+    with open(image_path, 'rb') as f:
+      image = f.read()
+
+    cid = NEW_BLOB['ref']['$link']
+    for data in image, BytesIO(image):
+      with self.subTest(type=type(data)):
+        mock_post.reset_mock()
+        self.assert_equals({
+          'id': cid,
+          'url': f'https://bsky.social/xrpc/com.atproto.sync.getBlob?did=did:dy:d&cid={cid}',
+          'mimeType': 'image/jpeg',
+          'size': 154296,
+          'width': 480,
+          'height': 640,
+        }, self.bs.upload_file(data, 'image/jpeg'))
+        self.assertEqual(image, mock_post.call_args.kwargs['data'])
+
+  @patch.object(arroba.util.MediaInfo, 'parse', side_effect=RuntimeError('foo'))
+  @patch.object(util.session, 'post',
+                return_value=requests_response({'blob': NEW_BLOB}))
+  @patch.object(util.session, 'get', return_value=requests_response(
+    'pic data', headers={'Content-Type': 'image/jpeg'}))
+  def test_upload_media_unparseable(self, *_):
+    self.assert_equals(
+      ({NEW_BLOB_URL: NEW_BLOB}, {}),
+      self.bs.upload_media([{'objectType': 'image', 'url': NEW_BLOB_URL}]))
+
+  @patch.object(util.session, 'post', return_value=requests_response(
+    {'error': 'BlobTooLarge'}, status=413))
+  def test_upload_file_error(self, _):
+    with self.assertRaises(requests.HTTPError):
+      self.bs.upload_file(b'pic data', 'image/jpeg')
 
   @patch.object(util.session, 'post')
   @patch.object(util.session, 'get')
