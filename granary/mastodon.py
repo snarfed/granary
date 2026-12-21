@@ -189,6 +189,10 @@ def from_as1(obj):
     if hydrated_actor:
       status['pinned'] = id in as1.get_ids(as1.get_object(actor, 'featured'), 'items')
 
+    sensitive = obj.get('sensitive')
+    if sensitive is not None:
+      status['sensitive'] = sensitive
+
     if type == 'share':
       orig = as1.get_object(obj, 'object')
       orig.setdefault('objectType', 'note')

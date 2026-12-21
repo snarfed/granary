@@ -767,6 +767,36 @@ class MastodonTest(testutil.TestCase):
       'pinned': False,
     }, mastodon.from_as1(OBJECT))
 
+  def test_from_as1_sensitive_content_warning(self):
+    self.assert_equals({
+      'id': 'http~3A~2F~2Ffoo',
+      'uri': 'http://foo',
+      'url': '',
+      'created_at': None,
+      'account': None,
+      'content': 'bar',
+      'visibility': 'public',
+      'sensitive': True,
+      'spoiler_text': 'my cw',
+      'in_reply_to_id': None,
+      'in_reply_to_account_id': None,
+      'media_attachments': [],
+      'mentions': [],
+      'tags': [],
+      'emojis': [],
+      'reblogs_count': 0,
+      'favourites_count': 0,
+      'replies_count': 0,
+      'reblog': None,
+      'quote': None,
+    }, mastodon.from_as1({
+      'objectType': 'note',
+      'id': 'http://foo',
+      'content': 'bar',
+      'summary': 'my cw',
+      'sensitive': True,
+    }))
+
   def test_from_as1_pinned_post(self):
     obj = {
       **OBJECT,
