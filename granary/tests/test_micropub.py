@@ -198,6 +198,26 @@ class MicropubTest(testutil.TestCase):
       },
     })
 
+  def test_create_quote(self):
+    self.mock_post.return_value = requests_response(
+      '', headers={'Location': 'http://my/post'})
+    self.micropub.create({
+      'objectType': 'note',
+      'content': 'foo bar',
+      'attachments': [
+        {'objectType': 'note', 'id': 'http://quoted/post'},
+        {'objectType': 'note', 'url': 'http://quoted/other'},
+      ],
+    })
+
+    self.assert_post(json={
+      'type': ['h-entry'],
+      'properties': {
+        'content': ['foo bar'],
+        'quotation-of': ['http://quoted/post', 'http://quoted/other'],
+      },
+    })
+
   def test_create_include_link(self):
     self.mock_post.return_value = requests_response(
       '', headers={'Location': 'http://my/post'})
@@ -286,6 +306,25 @@ class MicropubTest(testutil.TestCase):
       'action': 'update',
       'url': 'http://my/post',
       'replace': {'content': ['new text']},
+      'delete': ['photo', 'video', 'audio'],
+    })
+
+  def test_update_quote(self):
+    self.mock_post.return_value = requests_response('', status=204)
+    self.micropub.update({
+      'objectType': 'note',
+      'id': 'http://my/post',
+      'content': 'new text',
+      'attachments': [{'objectType': 'note', 'id': 'http://quoted/post'}],
+    })
+
+    self.assert_post(json={
+      'action': 'update',
+      'url': 'http://my/post',
+      'replace': {
+        'content': ['new text'],
+        'quotation-of': ['http://quoted/post'],
+      },
       'delete': ['photo', 'video', 'audio'],
     })
 

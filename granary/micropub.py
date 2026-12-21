@@ -8,6 +8,7 @@ import mimetypes
 from oauth_dropins import indieauth
 from webutil import util
 
+from . import as1
 from . import microformats2
 from . import source
 from .source import creation_result, INCLUDE_LINK, OMIT_LINK, Source
@@ -182,6 +183,11 @@ class Micropub(Source):
       props['content'] = [content]
     else:
       props.pop('content', None)
+
+    # microformats2.from_as1 puts quoted posts in children, which Micropub doesn't
+    # support. https://indieweb.org/quotation
+    if quoted := as1.quoted_posts(obj):
+      props['quotation-of'] = quoted
 
     return mf2
 

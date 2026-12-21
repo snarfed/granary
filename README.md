@@ -380,9 +380,11 @@ _Non-breaking changes:_
   * `object_to_html`, `json_to_html`, `activities_to_html`, `render_content`: for shares, likes, and favorites, render the original post's content as truncated plain text, and don't use the content as `p-name` ([bridgy-fed#2801](https://github.com/snarfed/bridgy-fed/issues/2801)).
   * `to_as1`:
     * Convert `rel_urls` with `rel` `alternate` or `canonical` and known types to [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls` ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
+    * Convert plain URL `quotation-of` values, eg `<a class="u-quotation-of" href="...">`, to quoted posts. Previously we only converted nested `h-cite`s.
 * `micropub`:
   * Add `Micropub.update`.
   * `Micropub`: add `media_endpoint` constructor kwarg.
+  * `Micropub.create`: send quoted posts as `quotation-of`.
 * `mastodon`:
   * `from_as1`: populate `sensitive` from AS1 `sensitive` ([bridgy-fed#2808](https://github.com/snarfed/bridgy-fed/issues/2808)).
 * `nostr`:

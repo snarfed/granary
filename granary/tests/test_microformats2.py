@@ -119,6 +119,29 @@ class Microformats2Test(testutil.TestCase):
       },
     }))
 
+  def test_to_as1_quotation_of_url(self):
+    self.assert_equals({
+      'objectType': 'note',
+      'content': 'a quote post',
+      'attachments': [
+        {'objectType': 'note', 'url': 'https://social.example/post/1'},
+        {'objectType': 'note', 'url': 'https://social.example/post/2'},
+      ],
+    }, microformats2.to_as1({
+      'type': ['h-entry'],
+      'properties': {
+        'content': ['a quote post'],
+        'quotation-of': [
+          'https://social.example/post/1',
+          'not a URL',
+          {
+            'type': ['h-cite'],
+            'properties': {'url': ['https://social.example/post/2']},
+          },
+        ],
+      },
+    }))
+
   def test_to_as1_nested_compound_url_object(self):
     mf2 = {'properties': {
              'repost-of': [{

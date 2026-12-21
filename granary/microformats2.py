@@ -530,12 +530,17 @@ def to_as1(mf2, actor=None, fetch_mf2=False, rel_urls=None):
   # u-quotation-of items must have objectType 'note' so that as2.from_as1
   # recognizes them as quote posts (not article attachments).
   attachments = []
-  for quote in mf2.get('children', []) + props.get('quotation-of', []):
+  quotation_of = props.get('quotation-of', [])
+  for quote in mf2.get('children', []) + quotation_of:
     if isinstance(quote, dict) and 'h-cite' in set(quote.get('type', [])):
       attachments.append({
         **json_to_object(quote),
         'objectType': 'note',
       })
+
+  for quote in quotation_of:
+    if isinstance(quote, str) and util.is_web(quote):
+      attachments.append({'objectType': 'note', 'url': quote})
 
   # audio and video
   #
