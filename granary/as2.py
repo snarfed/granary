@@ -181,7 +181,7 @@ MASTODON_ALLOWED_IMAGE_EXTS = ('.jpg', '.jpeg', '.png', '.gif', '.webp')
 MASTODON_ALLOWED_IMAGE_TYPES = ('image/jpeg', 'image/png', 'image/gif', 'image/webp')
 
 # https://codeberg.org/fediverse/fep/src/branch/main/fep/e232/fep-e232.md#user-content-examples
-QUOTE_RE_SUFFIX = re.compile(r'\s+RE: <?[^\s]+>?\s?$')
+QUOTE_RE_SUFFIX = re.compile(r'(?<!\s)\s+RE: <?[^\s]+>?\s?$')
 # escapes &, <, and >, and serializes void elements as eg <br>, not <br/>
 HTML_FORMATTER = HTMLFormatter(entity_substitution=EntitySubstitution.substitute_xml,
                                void_element_close_prefix='')
