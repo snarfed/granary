@@ -173,6 +173,7 @@ def from_as1(obj):
       'visibility': 'public',
       'sensitive': False,
       'spoiler_text': '',
+      'language': None,
       'in_reply_to_id': None,
       'in_reply_to_account_id': None,
       'media_attachments': [],
@@ -268,6 +269,13 @@ def from_as1(obj):
         'state': 'accepted',
         'quoted_status_id': encode_id(quoted[0]),
       }
+
+    # (we steal contentMap from AS2, it's not officially part of AS1)
+    if content_map := obj.get('contentMap'):
+      for lang, lang_content in content_map.items():
+        if lang_content == obj.get('content'):
+          status['language'] = lang
+          break
 
     as2_obj = as2.from_as1(obj)
     as2.render_content(as2_obj)

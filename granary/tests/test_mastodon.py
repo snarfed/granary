@@ -797,6 +797,22 @@ class MastodonTest(testutil.TestCase):
       'sensitive': True,
     }))
 
+  def test_from_as1_language(self):
+    for content_map, expected in (
+        (None, None),
+        ({}, None),
+        ({'fr': 'bonjour'}, 'fr'),
+        ({'en': 'hello', 'fr': 'bonjour', 'fr-CA': 'bonjour'}, 'fr'),
+        ({'en': 'hello'}, None),
+    ):
+      with self.subTest(content_map=content_map):
+        self.assertEqual(expected, mastodon.from_as1({
+          'objectType': 'note',
+          'id': 'http://foo',
+          'content': 'bonjour',
+          'contentMap': content_map,
+        })['language'])
+
   def test_from_as1_pinned_post(self):
     obj = {
       **OBJECT,

@@ -386,7 +386,7 @@ _Non-breaking changes:_
   * `Micropub`: add `media_endpoint` constructor kwarg.
   * `Micropub.create`: send quoted posts as `quotation-of`.
 * `mastodon`:
-  * `from_as1`: populate `sensitive` from AS1 `sensitive` ([bridgy-fed#2808](https://github.com/snarfed/bridgy-fed/issues/2808)).
+  * `from_as1`: populate `sensitive` from AS1 `sensitive` and `language` from `contentMap` ([bridgy-fed#2808](https://github.com/snarfed/bridgy-fed/issues/2808)).
 * `nostr`:
   * Convert [NIP-48](https://nips.nostr.com/48) `proxy` tags to/from AS1 `canonical` [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls`, with `mimeType` from the tag's protocol ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
   * `from_as1`:
