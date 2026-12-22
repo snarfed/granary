@@ -1467,6 +1467,35 @@ class BlueskyTest(testutil.TestCase):
     }, blobs={NEW_BLOB_URL: NEW_BLOB}))
 
   @patch.dict(LEXRPC.defs['app.bsky.feed.post']['record']['properties']['text'],
+              maxGraphemes=30)
+  def test_from_as1_post_truncate_content_contains_ellipsis_keeps_facets(self):
+    self.assert_equals({
+      '$type': 'app.bsky.feed.post',
+      'text': 'foo […] bar my.org/x word […]',
+      'fooOriginalText': 'foo […] bar http://my.org/x word word word',
+      'createdAt': '2022-01-02T03:04:05.000Z',
+      'facets': [{
+        '$type': 'app.bsky.richtext.facet',
+        'features': [{
+          '$type': 'app.bsky.richtext.facet#link',
+          'uri': 'http://my.org/x',
+        }],
+        'index': {
+          'byteStart': 14,
+          'byteEnd': 22,
+        },
+      }],
+    }, self.from_as1({
+      'objectType': 'note',
+      'content': 'foo […] bar http://my.org/x word word word',
+      'content_is_html': False,
+      'tags': [{
+        'objectType': 'link',
+        'url': 'http://my.org/x',
+      }],
+    }))
+
+  @patch.dict(LEXRPC.defs['app.bsky.feed.post']['record']['properties']['text'],
               maxGraphemes=15)
   def test_from_as1_post_truncate_fallback_to_id_if_no_url(self):
     self.assert_equals({

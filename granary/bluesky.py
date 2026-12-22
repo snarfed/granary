@@ -1614,7 +1614,7 @@ def _from_as1_facets(tags, *, obj, full_text, text, truncated, index_offset, url
     hashtags that aren't in the (truncated) text
   """
   if truncated:
-    text_byte_end = len(text.split(ELLIPSIS, maxsplit=1)[0].encode())
+    text_byte_end = len(text.rsplit(ELLIPSIS, maxsplit=1)[0].encode())
   else:
     text_byte_end = len(text.encode())
 
