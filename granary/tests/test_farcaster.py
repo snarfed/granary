@@ -525,6 +525,100 @@ cast_add_body {
     }
     self.assertEqual(msg, from_as1(obj))
 
+  def test_from_as1_cast_type(self):
+    # é is two bytes
+    for text, type in (
+      ('é' * 160, 'CAST'),
+      ('é' * 160 + 'x', 'LONG_CAST'),
+      ('é' * 512, 'LONG_CAST'),
+    ):
+      with self.subTest(length=len(text.encode())):
+        self.assertEqual(message(f"""
+type: MESSAGE_TYPE_CAST_ADD
+cast_add_body {{
+  text: "{text}"
+  type: {type}
+}}
+"""), from_as1({
+          'objectType': 'note',
+          'author': 'farcaster://123',
+          'content': text,
+          'published': '2022-01-02T03:04:05+00:00',
+          'url': 'http://my.org/post',
+        }))
+
+  def test_from_as1_cast_truncate(self):
+    self.assertEqual(message(f"""
+type: MESSAGE_TYPE_CAST_ADD
+cast_add_body {{
+  text: "{'é ' * 333}é… http://my.org/post"
+  type: LONG_CAST
+}}
+"""), from_as1({
+      'objectType': 'note',
+      'author': 'farcaster://123',
+      'content': 'é ' * 400,
+      'published': '2022-01-02T03:04:05+00:00',
+      'url': 'http://my.org/post',
+    }))
+
+  def test_from_as1_cast_truncate_drops_mentions(self):
+    self.assertEqual(message(f"""
+type: MESSAGE_TYPE_CAST_ADD
+cast_add_body {{
+  text: "é  {'é ' * 328}@bob… http://my.org/post"
+  mentions: 456
+  mentions_positions: 3
+  type: LONG_CAST
+}}
+"""), from_as1({
+      'objectType': 'note',
+      'author': 'farcaster://123',
+      # truncated in the middle of @bob evelyn
+      'content': 'é @alice ' + 'é ' * 328 + '@bob evelyn @frank' + ' é' * 20,
+      'content_is_html': False,
+      'published': '2022-01-02T03:04:05+00:00',
+      'url': 'http://my.org/post',
+      'tags': [{
+        'objectType': 'mention',
+        'url': 'farcaster://456',
+        'startIndex': 2,
+        'length': 6,
+      }, {
+        'objectType': 'mention',
+        'url': 'farcaster://789',
+        'startIndex': 665,
+        'length': 11,
+      }, {
+        'objectType': 'mention',
+        'url': 'farcaster://321',
+        'startIndex': 677,
+        'length': 6,
+      }],
+    }))
+
+  def test_from_as1_cast_type_excludes_mention_text(self):
+    self.assertEqual(message(f"""
+type: MESSAGE_TYPE_CAST_ADD
+cast_add_body {{
+  text: "{'é' * 158} "
+  mentions: 456
+  mentions_positions: 317
+}}
+"""), from_as1({
+      'objectType': 'note',
+      'author': 'farcaster://123',
+      'content': 'é' * 158 + ' @alice',
+      'content_is_html': False,
+      'published': '2022-01-02T03:04:05+00:00',
+      'tags': [{
+        'objectType': 'mention',
+        'url': 'farcaster://456',
+        'startIndex': 159,
+        'length': 6,
+      }],
+    }))
+
   def test_follow(self):
     msg = message("""
 type: MESSAGE_TYPE_LINK_ADD
@@ -713,6 +807,23 @@ cast_remove_body {
       'id': 'farcaster://123',
       'displayName': 'Bob',
     }))
+
+  def test_from_as1_actor_truncate(self):
+    # é is two bytes
+    for name, bio, expected_name, expected_bio in (
+      ('é' * 16, 'é' * 128, 'é' * 16, 'é' * 128),
+      ('é' * 17, 'é ' * 100, 'é' * 14 + '…', 'é ' * 83 + 'é…'),
+    ):
+      with self.subTest(name=name):
+        self.assertEqual([
+          user_data_message(456, 'USER_DATA_TYPE_DISPLAY', expected_name),
+          user_data_message(456, 'USER_DATA_TYPE_BIO', expected_bio),
+        ], from_as1({
+          'objectType': 'person',
+          'id': 'farcaster://456',
+          'displayName': name,
+          'summary': bio,
+        }))
 
   def test_from_as1_data_bytes(self):
     self.assertEqual(message("""

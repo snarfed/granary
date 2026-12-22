@@ -11,7 +11,7 @@
 # keep this list in sync with [tool.uv.sources] and [tool.uv.pip] in pyproject.toml
 git+https://github.com/snarfed/arroba.git#egg=arroba
 git+https://github.com/snarfed/carbox.git#egg=carbox
-git+https://github.com/snarfed/brevity.git@new-tlds#egg=brevity
+git+https://github.com/snarfed/brevity.git@all#egg=brevity
 git+https://github.com/snarfed/flask-gae-static.git#egg=flask_gae_static
 git+https://github.com/snarfed/lexrpc.git#egg=lexrpc
 git+https://github.com/snarfed/oauth-dropins.git#egg=oauth_dropins

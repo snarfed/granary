@@ -19,12 +19,13 @@ from datetime import datetime, timedelta, timezone
 from itertools import zip_longest
 import logging
 import mimetypes
-from os.path import splitext
+from os.path import commonprefix, splitext
 import re
 import threading
 from urllib.parse import urlparse
 
 from blake3 import blake3
+import brevity
 from cachetools import cached, TTLCache
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -48,6 +49,7 @@ from .generated.farcaster.message_pb2 import (
   CastId,
   FARCASTER_NETWORK_MAINNET,
   HASH_SCHEME_BLAKE3,
+  LONG_CAST,
   Message,
   MessageData,
   MESSAGE_TYPE_CAST_ADD,
@@ -119,6 +121,17 @@ BLAKE3_HASH_LENGTH_BYTES = 20
 
 # https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md#name-server
 HANDLE_RE = re.compile(r'[a-z0-9][a-z0-9-]{0,15}')
+
+# Max cast text lengths, in UTF-8 bytes. Casts longer than MAX_CAST_LENGTH_BYTES
+# must have type LONG_CAST, and shorter ones must not.
+# https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md#24-casts
+MAX_CAST_LENGTH_BYTES = 320
+MAX_LONG_CAST_LENGTH_BYTES = 1024
+
+# Max profile field lengths, in UTF-8 bytes.
+# https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md#23-user-data
+MAX_DISPLAY_NAME_LENGTH_BYTES = 32
+MAX_BIO_LENGTH_BYTES = 256
 
 CACHE_SIZE = 5000
 CACHE_TTL = timedelta(hours=6)
@@ -607,6 +620,10 @@ def to_as1(msg, client=None):
 def from_as1(obj, username=None):
   """Converts an ActivityStreams 1 activity or object to a Farcaster Message.
 
+  Post text over :const:`MAX_LONG_CAST_LENGTH_BYTES` is truncated, with a link to
+  the original post added at the end. Actors' display names and bios are truncated
+  to :const:`MAX_DISPLAY_NAME_LENGTH_BYTES` and :const:`MAX_BIO_LENGTH_BYTES`.
+
   Args:
     obj (dict): AS1 activity or object
     username (str): if provided, overrides the username from ``obj``
@@ -653,16 +670,24 @@ def from_as1(obj, username=None):
     data.type = MESSAGE_TYPE_CAST_ADD
     cast = data.cast_add_body
 
-    content = obj.get('content', '')
+    orig_content = obj.get('content', '')
+    content = brevity.shorten(
+      orig_content, permalink=as1.get_url(obj) or obj.get('id'), target_length=None,
+      target_length_bytes=MAX_LONG_CAST_LENGTH_BYTES)
+    # length of the original text that's left, without brevity's ellipsis and link
+    kept_length = len(commonprefix([orig_content, content]))
 
     # mentions
     mentions = []
     for tag in as1.get_objects(obj, 'tags'):
       if as1.object_type(tag) == 'mention':
+        start = tag.get('startIndex')
+        length = tag.get('length') or 0
+        if start is not None and start + length > kept_length:
+          continue  # truncated
         match = FARCASTER_URI_RE.fullmatch(tag.get('url', ''))
         if match and match['fid'] and not match['hash']:
-          mentions.append((tag.get('startIndex'), tag.get('length'),
-                           int(match['fid'])))
+          mentions.append((start, length, int(match['fid'])))
 
     # add mentions to mentions[_positions], remove them from text
     text = ''
@@ -673,9 +698,11 @@ def from_as1(obj, username=None):
       if start is not None:
         text += content[last:start]
         cast.mentions_positions.append(len(text.encode()))
-        last = start + (length or 0)
+        last = start + length
 
     cast.text = text + content[last:]
+    if len(cast.text.encode()) > MAX_CAST_LENGTH_BYTES:
+      cast.type = LONG_CAST
 
     # images
     for img in as1.get_objects(obj, 'image'):
@@ -784,11 +811,13 @@ def _from_as1_actor(obj, username=None):
 
   msgs = []
   if val := obj.get('displayName'):
-    add(USER_DATA_TYPE_DISPLAY, val)
+    add(USER_DATA_TYPE_DISPLAY, brevity.shorten(
+      val, target_length=None, target_length_bytes=MAX_DISPLAY_NAME_LENGTH_BYTES))
   if val := username or obj.get('username'):
     add(USER_DATA_TYPE_USERNAME, val)
   if val := obj.get('summary'):
-    add(USER_DATA_TYPE_BIO, val)
+    add(USER_DATA_TYPE_BIO, brevity.shorten(
+      val, target_length=None, target_length_bytes=MAX_BIO_LENGTH_BYTES))
   for img in as1.get_objects(obj, 'image'):
     if as1.object_type(img) == 'featured':
       if url := img.get('url'):

@@ -5371,6 +5371,11 @@ class BlueskyTest(testutil.TestCase):
         'displayName': input,
       })['displayName'])
 
+  def test_truncate_max_length_bytes(self):
+    # app.bsky.feed.post text's maxLength is 3000 bytes. é is two bytes
+    self.assertEqual('é' * 1497 + ' […]', Bluesky('unused').truncate(
+      'é' * 1501, None, type='note', target_length=None))
+
   def test_to_as1_profile(self):
     self.assert_equals({
       'objectType': 'person',

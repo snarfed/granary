@@ -4110,17 +4110,18 @@ class Bluesky(Source):
   def truncate(self, *args, type=None, **kwargs):
     """Thin wrapper around :meth:`Source.truncate` that sets default kwargs."""
     if type == 'dm':
-      length = LEXRPC.defs['chat.bsky.convo.defs#messageInput']['properties']['text']['maxGraphemes']
+      schema = LEXRPC.defs['chat.bsky.convo.defs#messageInput']['properties']['text']
     elif type in as1.ACTOR_TYPES:
-      length = LEXRPC.defs['app.bsky.actor.profile']['record']['properties']['description']['maxGraphemes']
+      schema = LEXRPC.defs['app.bsky.actor.profile']['record']['properties']['description']
     elif type in POST_TYPES:
-      length = LEXRPC.defs['app.bsky.feed.post']['record']['properties']['text']['maxGraphemes']
+      schema = LEXRPC.defs['app.bsky.feed.post']['record']['properties']['text']
     else:
       assert False, f'unexpected type {type}'
 
     kwargs = {
       'include_link': INCLUDE_LINK,
-      'target_length': length,
+      'target_length': schema['maxGraphemes'],
+      'target_length_bytes': schema['maxLength'],
       'link_length': None,
       'ellipsis': ' […]',
       **kwargs,

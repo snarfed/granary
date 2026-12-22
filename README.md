@@ -374,6 +374,7 @@ _Non-breaking changes:_
     * Shorten URLs in post text like bsky.app does, eg `https://example.com/a/very/long/path` => `example.com/a/very/long/…` ([bridgy-fed#1228](https://github.com/snarfed/bridgy-fed/issues/1228)).
     * Add `include_link` kwarg for controlling the link to the original post.
   * Convert [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links to/from the upcoming [`community.lexicon.meta.links`](https://tangled.org/essentialrandom.bsky.social/lexicon-community-lexicons/blob/add-proxy-links/community/lexicon/meta/README.md) field in records. `to_as1` also converts [wafrn](https://wafrn.net/)'s `fediverseId` field ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
+  * `Bluesky.truncate`: limit text to the lexicon's `maxLength`, in bytes, as well as `maxGraphemes`.
   * `Bluesky.upload_media`: bug fix, raise `ValueError` for files over 5MB instead of silently truncating them.
   * `Bluesky.create`, `Bluesky.update`: raise `ValueError` for images over the `app.bsky.embed.images` lexicon's `maxSize`, currently 2MB.
 * `microformats2`:
@@ -400,6 +401,8 @@ _Non-breaking changes:_
   * Add new `Source.upload_file` method that uploads a media file's contents, implemented in `Bluesky`, `Mastodon`, `Micropub`, and `Pixelfed`.
 * `farcaster`:
   * `web_url_to_farcaster_uri`: add `remote` kwarg that resolves `farcaster.xyz` cast URLs' shortened hashes to full hashes and FIDs via farcaster.xyz's unofficial client API.
+  * `from_as1`: convert posts over 320 bytes to long casts, and truncate posts over 1024 bytes and add a link to the original post. Previously, hubs rejected them.
+  * `from_as1`: truncate actors' display names to 32 bytes and bios to 256 bytes.
 * `twitter`:
   * `create`, `preview`: allow media URLs whose `Content-Type` has parameters, eg `image/jpeg; charset=binary`.
   `create`: media errors no longer include HTML links in `error_plain`.
