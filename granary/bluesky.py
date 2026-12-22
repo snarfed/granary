@@ -2218,7 +2218,7 @@ def to_as1(obj, type=None, uri=None, repo_did=None, repo_handle=None,
   if uri:
     uri_bsky_url = at_uri_to_web_url(uri)
     if not uri.startswith('at://'):
-      raise ValueError('Expected at:// uri, got {uri}')
+      raise ValueError(f'Expected at:// uri, got {uri}')
     if parsed := AT_URI_RE.fullmatch(uri):
       uri_repo = parsed.group(1)
 
