@@ -155,6 +155,39 @@ The original post]]></description>
     }], feed_url='http://this')
     self.assert_multiline_in('<enclosure url="http://pic.png" length="0" type="image/png"/>', got)
 
+  def test_from_as1_item_with_audio_and_image_enclosures(self):
+    # RSS items can only have one enclosure; the audio (podcast) enclosure
+    # shouldn't be silently replaced by the image enclosure.
+    got = rss.from_as1([{
+      'objectType': 'note',
+      'attachments': [{
+        'objectType': 'audio',
+        'stream': {'url': 'http://a/podcast.mp3'},
+      }],
+      'image': [{
+        'url': 'http://pic.png',
+        'mimeType': 'image/png',
+      }],
+    }], feed_url='http://this')
+    self.assert_multiline_in(
+      '<enclosure url="http://a/podcast.mp3" length="0" type="audio/mpeg"/>', got)
+    self.assertNotIn('<enclosure url="http://pic.png"', got)
+
+  def test_from_as1_item_with_two_image_enclosures(self):
+    got = rss.from_as1([{
+      'objectType': 'note',
+      'image': [{
+        'url': 'http://one.png',
+        'mimeType': 'image/png',
+      }, {
+        'url': 'http://two.png',
+        'mimeType': 'image/png',
+      }],
+    }], feed_url='http://this')
+    self.assert_multiline_in(
+      '<enclosure url="http://one.png" length="0" type="image/png"/>', got)
+    self.assertNotIn('<enclosure url="http://two.png"', got)
+
   def test_render_html_image(self):
     got = rss.from_as1([{
       'objectType': 'note',

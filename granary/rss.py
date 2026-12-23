@@ -166,11 +166,16 @@ def from_as1(activities, actor=None, title=None, feed_url=None,
         if duration:
           item.podcast.itunes_duration(duration)
 
-    for img in as1.get_objects(obj, 'image'):
-      if url := img.get('url'):
-        mime = img.get('mimeType') or mimetypes.guess_type(url, strict=False)[0] or ''
-        length = img.get('size', 0)
-        item.enclosure(url, type=mime, length=length)
+    # RSS items can only have one enclosure, and feedgen silently replaces
+    # it, so only add an image enclosure if we didn't already add a stream
+    # (audio/video) enclosure above, and only for the first image.
+    if not item_has_stream_enclosure:
+      for img in as1.get_objects(obj, 'image'):
+        if url := img.get('url'):
+          mime = img.get('mimeType') or mimetypes.guess_type(url, strict=False)[0] or ''
+          length = img.get('size', 0)
+          item.enclosure(url, type=mime, length=length)
+          break
 
   if feed_has_stream_enclosure:
     fg.load_extension('podcast')
