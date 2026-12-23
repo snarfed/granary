@@ -248,6 +248,10 @@ def _to_as1(entry, feed_author=None):
     text = ElementTree.tostring(content, 'utf-8', 'text').decode('utf-8')
     obj['content'] = re.sub(r'\s+', ' ', text.strip())
 
+  # summary is on the entry, even if the object is nested in activity:object
+  if (summary := _text(entry, 'summary')) and not obj.get('summary'):
+    obj['summary'] = summary
+
   point = _text(entry, 'georss:point')
   if point:
     lat, long = point.split(' ')
@@ -297,6 +301,7 @@ def _to_as1_object(elem, feed_author=None):
     'author': _to_as1_actor(elem, feed_author=feed_author),
     'url': uri,
     'displayName': title,
+    'summary': _text(elem, 'summary'),
     'published': _text(elem, 'published'),
     'updated': _text(elem, 'updated'),
     'inReplyTo': [{

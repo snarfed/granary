@@ -185,6 +185,26 @@ class AtomTest(testutil.TestCase):
 </entry>
 """))
 
+  def test_to_as1_summary(self):
+    # <summary> is emitted by from_as1, so to_as1 should preserve it,
+    # including when it's on the entry but the object is nested
+    for entry in (
+        '<summary>my summary</summary>',
+        '<summary>my summary</summary>'
+        '<activity:object><id>http://obj</id></activity:object>',
+      ):
+      got = atom.to_as1(f"""\
+<entry xmlns="http://www.w3.org/2005/Atom"
+       xmlns:activity="http://activitystrea.ms/spec/1.0/">
+  <id>http://post</id>
+  <title>hi</title>
+  {entry}
+  <content>body</content>
+</entry>
+""")
+      self.assertEqual('my summary', got[0]['object']['summary'], entry)
+      self.assertEqual('body', got[0]['object']['content'], entry)
+
   def test_to_as1_like(self):
     for atom_obj, as_obj in (
         ('foo', {'objectType': 'note', 'id': 'foo', 'url': 'foo'}),
