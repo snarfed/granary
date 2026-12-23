@@ -51,6 +51,34 @@ class JsonFeedTest(testutil.TestCase):
       'displayName': 'a microblog post',
     }], {})['items'])
 
+  def test_tags_round_trip(self):
+    feed = from_as1([{
+      'content': 'hi',
+      'tags': [
+        {'objectType': 'hashtag', 'displayName': 'foo'},
+        {'displayName': 'bar baz'},
+        {'objectType': 'person', 'displayName': 'someone',
+         'url': 'http://someone/'},
+        {'verb': 'like', 'displayName': 'liked'},
+      ],
+    }], {})
+    self.assert_equals(['foo', 'bar baz'], feed['items'][0]['tags'])
+
+    activities, _ = to_as1({'items': [{
+      'id': 'http://my/post',
+      'content_text': 'hi',
+      'tags': ['foo', 'bar baz'],
+    }]})
+    self.assert_equals([
+      {'objectType': 'hashtag', 'displayName': 'foo'},
+      {'objectType': 'hashtag', 'displayName': 'bar baz'},
+    ], activities[0]['tags'])
+
+  def test_to_as1_malformed_tags(self):
+    for tags in 'foo', [None, 3, ''], None:
+      activities, _ = to_as1({'items': [{'content_text': 'hi', 'tags': tags}]})
+      self.assertNotIn('tags', activities[0])
+
   def test_from_as1_image_attachment(self):
     self.assert_equals([{
       'content_html': '<p>\n<img class="u-photo" src="http://pict/ure.jpg" alt="" />\n</p>',

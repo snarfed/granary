@@ -68,6 +68,13 @@ def from_as1(activities, actor=None, title=None, feed_url=None, home_page_url=No
       'content_html': content,
       'date_published': obj.get('published'),
       'date_modified': obj.get('updated'),
+      # JSON Feed tags are plain strings. Mirror atom.from_as1's category
+      # filter: hashtag (or untyped) tags only, not person mentions or
+      # like/share activity tags.
+      'tags': [tag['displayName'] for tag in as1.get_objects(obj, 'tags')
+               if tag.get('displayName')
+               and util.get_first(tag, 'objectType') in ('hashtag', None)
+               and not tag.get('verb')] or None,
       'authors': [{
         'name': actor_name(author),
         'url': author.get('url'),
@@ -162,6 +169,10 @@ def to_as1(jsonfeed):
       'id': str(item.get('id') or ''),
       'published': item.get('date_published'),
       'updated': item.get('date_modified'),
+      'tags': [{'objectType': 'hashtag', 'displayName': tag}
+               for tag in (item.get('tags')
+                           if isinstance(item.get('tags'), (list, tuple)) else [])
+               if isinstance(tag, str) and tag],
       'url': item.get('url'),
       'image': [{'url': item.get('image')}],
       'author': {
