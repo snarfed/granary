@@ -315,6 +315,28 @@ class AtomTest(testutil.TestCase):
 </entry>
 """))
 
+  def test_to_as1_object_type_without_title(self):
+    for title, object_type, expected in (
+        ('', 'photo', 'photo'),
+        ('<title>hi</title>', 'photo', 'photo'),
+        ('', None, 'note'),
+        ('<title>hi</title>', None, 'article'),
+      ):
+      type_elem = ''
+      if object_type:
+        type_elem = ('<activity:object-type>'
+                     f'http://activitystrea.ms/schema/1.0/{object_type}'
+                     '</activity:object-type>')
+      got = atom.to_as1(f"""\
+<entry xmlns="http://www.w3.org/2005/Atom"
+       xmlns:activity="http://activitystrea.ms/spec/1.0/">
+  {title}
+  {type_elem}
+</entry>
+""")
+      self.assertEqual(expected, got[0]['object']['objectType'],
+                       (title, object_type))
+
   def test_atom_to_object_uri(self):
     self.assert_equals({
       'objectType': 'note',
