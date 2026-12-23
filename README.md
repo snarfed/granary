@@ -400,6 +400,7 @@ _Non-breaking changes:_
   * `id_for`: always serialize events as compact JSON, as [NIP-01](https://nips.nostr.com/1) requires. Previously, event ids depended on the installed JSON module's default separator characters.
 * `source`:
   * Add new `Source.upload_file` method that uploads a media file's contents, implemented in `Bluesky`, `Mastodon`, `Micropub`, and `Pixelfed`.
+  * `Source.create`, `Source.update`: accept and ignore extra kwargs, like subclasses do.
 * `farcaster`:
   * `web_url_to_farcaster_uri`: add `remote` kwarg that resolves `farcaster.xyz` cast URLs' shortened hashes to full hashes and FIDs via farcaster.xyz's unofficial client API.
   * `from_as1`: convert posts over 320 bytes to long casts, and truncate posts over 1024 bytes and add a link to the original post. Previously, hubs rejected them.

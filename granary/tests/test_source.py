@@ -51,6 +51,11 @@ class SourceTest(testutil.TestCase):
     super(SourceTest, self).setUp()
     self.source = FakeSource()
 
+  def test_create_update_not_implemented(self):
+    for fn in Source().create, Source().update:
+      with self.subTest(fn=fn), self.assertRaises(NotImplementedError):
+        fn({}, blobs={})
+
   @patch.object(FakeSource, 'get_activities', return_value=[ACTIVITY])
   def test_get_like(self, mock_get_activities):
     self.assert_equals(LIKES[1], self.source.get_like('author', 'activity', '6'))
