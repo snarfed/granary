@@ -292,7 +292,7 @@ def _to_as1_object(elem, feed_author=None):
 
   title = _text(elem, 'title')
   return {
-    'objectType': _as1_value(elem, 'object-type') or 'article' if title else 'note',
+    'objectType': _as1_value(elem, 'object-type') or ('article' if title else 'note'),
     'id': _text(elem, 'id') or uri,
     'author': _to_as1_actor(elem, feed_author=feed_author),
     'url': uri,
