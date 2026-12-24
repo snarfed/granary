@@ -263,10 +263,17 @@ class JsonFeedTest(testutil.TestCase):
     }], activities)
 
   def test_to_as1_singular_author_not_dict(self):
-    with self.assertRaises(ValueError):
-      to_as1({'author': 'Ms. Foo', 'items': []})
-    with self.assertRaises(ValueError):
-      to_as1({'items': [{'author': 'Ms. Foo'}]})
+    # A non-dict singular author is ignored, not an error: it wasn't read
+    # at all before, so such feeds converted fine without an author.
+    activities, actor = to_as1({
+      'author': 'Ms. Foo',
+      'items': [{'content_text': 'hi', 'author': 'Ms. Foo'}],
+    })
+    self.assert_equals({}, actor)
+    self.assert_equals([{
+      'objectType': 'note',
+      'content': 'hi',
+    }], activities)
 
   def test_to_as1_author_not_dict(self):
     """Based on output from https://rss2json.com/

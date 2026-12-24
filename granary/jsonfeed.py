@@ -138,10 +138,15 @@ def to_as1(jsonfeed):
     # authors array. Deprecated fields remain valid, and readers should
     # prefer authors when both are present.
     # https://jsonfeed.org/version/1.1/#deprecations
-    author = util.get_first(obj, 'authors') or obj.get('author') or {}
-    if not isinstance(author, dict):
-      raise ValueError(f'Expected author to be dict; got {author!r}')
-    return author
+    author = util.get_first(obj, 'authors')
+    if author:
+      if not isinstance(author, dict):
+        raise ValueError(f'Expected author to be dict; got {author!r}')
+      return author
+    # Ignore a non-dict singular author rather than failing the whole
+    # feed; before this, it simply wasn't read.
+    author = obj.get('author')
+    return author if isinstance(author, dict) else {}
 
   feed_author = get_author(jsonfeed)
   actor = {
