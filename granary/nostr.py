@@ -659,6 +659,20 @@ def from_as1(obj, privkey=None, remote_relay='', proxy_tag=None, multiple=False)
     if location := as1.get_object(obj, 'location').get('displayName'):
       event['tags'].append(['location', location])
 
+    # quoted posts. if they're not on Nostr, link to them instead
+    # https://nips.nostr.com/18#quote-reposts
+    for att in as1.get_objects(obj, 'attachments'):
+      if as1.object_type(att) == 'note':
+        quote_id = uri_to_id(att.get('id'))
+        if quote_id and ID_RE.fullmatch(quote_id):
+          event['tags'].append(['q', quote_id])
+          link = id_to_uri('nevent', quote_id)
+        else:
+          link = as1.get_url(att)
+
+        if link and link not in event['content']:
+          event['content'] = f'{event["content"]}\n\n{link}'.strip()
+
     # imeta tags for images, video, audio
     # https://nips.nostr.com/92#media-attachments
     video_audio = [as1.get_object(att, 'stream')

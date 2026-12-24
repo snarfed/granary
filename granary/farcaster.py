@@ -128,6 +128,9 @@ HANDLE_RE = re.compile(r'[a-z0-9][a-z0-9-]{0,15}')
 MAX_CAST_LENGTH_BYTES = 320
 MAX_LONG_CAST_LENGTH_BYTES = 1024
 
+# https://github.com/farcasterxyz/snapchain/blob/main/src/core/validations/cast.rs
+MAX_CAST_EMBEDS = 4
+
 # Max profile field lengths, in UTF-8 bytes.
 # https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md#23-user-data
 MAX_DISPLAY_NAME_LENGTH_BYTES = 32
@@ -718,6 +721,9 @@ def from_as1(obj, username=None):
           embed = cast.embeds.add()
           embed.cast_id.fid = int(match['fid'])
           embed.cast_id.hash = bytes.fromhex(match['hash'])
+        elif (url := as1.get_url(att)) and len(cast.embeds) < MAX_CAST_EMBEDS:
+          # quoted post isn't on Farcaster, link to it instead
+          cast.embeds.add().url = url
       elif att_type in ('video', 'audio'):
         if url := as1.get_url(util.get_first(att, 'stream')):
           cast.embeds.add().url = url

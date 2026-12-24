@@ -393,6 +393,7 @@ _Non-breaking changes:_
   * Convert [NIP-48](https://nips.nostr.com/48) `proxy` tags to/from AS1 `canonical` [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links in `urls`, with `mimeType` from the tag's protocol ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
   * `from_as1`:
     * Profile `website` is now always a string URL, never a link object.
+    * Convert quoted posts to [NIP-18](https://nips.nostr.com/18) `q` tags and `nostr:` URIs in `content`, or links if they're not on Nostr. Previously, they were dropped.
     * Follows: always leave kind 3 `content` empty, since [NIP-02](https://nips.nostr.com/2) says it's unused.
   * `to_as1`:
     * Convert bare image, video, and audio URLs in note content without `imeta` tags to `image`s and `attachments`, and remove them from `content`.
@@ -404,6 +405,7 @@ _Non-breaking changes:_
 * `farcaster`:
   * `web_url_to_farcaster_uri`: add `remote` kwarg that resolves `farcaster.xyz` cast URLs' shortened hashes to full hashes and FIDs via farcaster.xyz's unofficial client API.
   * `from_as1`: convert posts over 320 bytes to long casts, and truncate posts over 1024 bytes and add a link to the original post. Previously, hubs rejected them.
+  * `from_as1`: convert quoted posts that aren't on Farcaster to link embeds. Previously, they were dropped.
   * `from_as1`: truncate actors' display names to 32 bytes and bios to 256 bytes.
 * `twitter`:
   * `create`, `preview`: allow media URLs whose `Content-Type` has parameters, eg `image/jpeg; charset=binary`.

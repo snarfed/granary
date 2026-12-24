@@ -901,6 +901,33 @@ class NostrTest(testutil.TestCase):
     note['attachments'][1]['stream']['mimeType'] = 'video/quicktime'
     self.assert_equals(note, to_as1(event))
 
+  def test_from_as1_quote(self):
+    for content, attachment, expected_content, expected_tags in [
+        # quoted post is on Nostr
+        ('foo', {'id': f'nostr:{ID}', 'url': 'http://orig/post'},
+         f'foo\n\n{URI_NEVENT}', [['q', ID]]),
+        ('', {'id': f'nostr:{ID}'}, URI_NEVENT, [['q', ID]]),
+        # quoted post isn't on Nostr, fall back to link
+        ('foo', {'url': 'http://orig/post'}, 'foo\n\nhttp://orig/post', []),
+        ('foo', {'id': 'at://did:plc:x/app.bsky.feed.post/1', 'url': 'http://orig/post'},
+         'foo\n\nhttp://orig/post', []),
+        ('foo http://orig/post bar', {'url': 'http://orig/post'},
+         'foo http://orig/post bar', []),
+    ]:
+      with self.subTest(content=content, attachment=attachment):
+        self.assert_equals({
+          'kind': KIND_NOTE,
+          'pubkey': PUBKEY,
+          'content': expected_content,
+          'created_at': NOW_TS,
+          'tags': expected_tags,
+        }, from_as1({
+          'objectType': 'note',
+          'author': PUBKEY_URI,
+          'content': content,
+          'attachments': [{'objectType': 'note', **attachment}],
+        }), ignore=['id'])
+
   def test_to_as1_video_event_nip71(self):
     # divine's format
     event = {

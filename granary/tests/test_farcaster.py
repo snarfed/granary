@@ -326,6 +326,40 @@ cast_add_body {
     self.assertEqual(obj, to_as1(msg))
     self.assertEqual(msg, from_as1(obj))
 
+  def test_from_as1_quote_not_on_farcaster(self):
+    self.assertEqual(message("""
+type: MESSAGE_TYPE_CAST_ADD
+cast_add_body {
+  text: "Quoting this"
+  embeds {
+    url: "http://orig/post"
+  }
+}
+"""), from_as1({
+      'objectType': 'note',
+      'author': 'farcaster://123',
+      'content': 'Quoting this',
+      'published': '2022-01-02T03:04:05+00:00',
+      'attachments': [{
+        'objectType': 'note',
+        'url': 'http://orig/post',
+      }],
+    }))
+
+  def test_from_as1_quote_not_on_farcaster_max_embeds(self):
+    images = [f'http://pic/{i}.jpg' for i in range(4)]
+    msg = from_as1({
+      'objectType': 'note',
+      'author': 'farcaster://123',
+      'content': 'Quoting this',
+      'image': images,
+      'attachments': [{
+        'objectType': 'note',
+        'url': 'http://orig/post',
+      }],
+    })
+    self.assertEqual(images, [e.url for e in msg.data.cast_add_body.embeds])
+
   def test_from_as1_cast_post_activity(self):
     msg = message("""
 type: MESSAGE_TYPE_CAST_ADD
