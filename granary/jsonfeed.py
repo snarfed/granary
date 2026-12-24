@@ -133,7 +133,17 @@ def to_as1(jsonfeed):
   if not hasattr(jsonfeed, 'get'):
     raise ValueError(f'Expected dict (or compatible), got {jsonfeed.__class__.__name__}')
 
-  feed_author = util.get_first(jsonfeed, 'authors', default={})
+  def get_author(obj):
+    # JSON Feed 1.0 used a singular author object instead of the 1.1
+    # authors array. Deprecated fields remain valid, and readers should
+    # prefer authors when both are present.
+    # https://jsonfeed.org/version/1.1/#deprecations
+    author = util.get_first(obj, 'authors') or obj.get('author') or {}
+    if not isinstance(author, dict):
+      raise ValueError(f'Expected author to be dict; got {author!r}')
+    return author
+
+  feed_author = get_author(jsonfeed)
   actor = {
     'objectType': 'person',
     'url': feed_author.get('url'),
@@ -158,9 +168,7 @@ def to_as1(jsonfeed):
 
   activities = []
   for item in jsonfeed.get('items', []):
-    author = util.get_first(item, 'authors') or feed_author
-    if not isinstance(author, dict):
-      raise ValueError(f'Expected author to be dict; got {author!r}')
+    author = get_author(item) or feed_author
     tags = [{'objectType': 'hashtag', 'displayName': tag}
             for tag in (item.get('tags')
                         if isinstance(item.get('tags'), (list, tuple)) else [])

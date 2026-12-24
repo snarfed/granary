@@ -207,6 +207,67 @@ class JsonFeedTest(testutil.TestCase):
         'iconUrl': 'http://blogs.adobe.com/adobemarketingcloudjapan/files/2017/07/1046x616_Voice-Assistants-Are-Poised-To-Be-The-Next-Tech-Disruptor-Static-1024x603.jpg'
       }])
 
+  def test_to_as1_singular_author(self):
+    # JSON Feed 1.0's singular author is deprecated in 1.1 but remains
+    # valid; authors takes precedence when both are present.
+    # https://jsonfeed.org/version/1.1/#deprecations
+    activities, actor = to_as1({
+      'version': 'https://jsonfeed.org/version/1',
+      'author': {
+        'name': 'Feed Author',
+        'url': 'http://feed/author',
+        'avatar': 'http://feed/pic.jpg',
+      },
+      'items': [{
+        'content_text': 'hi',
+      }, {
+        'content_text': 'hello',
+        'author': {
+          'name': 'Item Author',
+          'url': 'http://item/author',
+          'avatar': 'http://item/pic.jpg',
+        },
+      }, {
+        'content_text': 'hey',
+        'author': {'name': 'Old Author'},
+        'authors': [{'name': 'New Author'}],
+      }],
+    })
+
+    self.assert_equals({
+      'objectType': 'person',
+      'displayName': 'Feed Author',
+      'url': 'http://feed/author',
+      'image': [{'url': 'http://feed/pic.jpg'}],
+    }, actor)
+    self.assert_equals([{
+      'objectType': 'note',
+      'content': 'hi',
+      'author': {
+        'displayName': 'Feed Author',
+        'url': 'http://feed/author',
+        'image': 'http://feed/pic.jpg',
+      },
+    }, {
+      'objectType': 'note',
+      'content': 'hello',
+      'author': {
+        'displayName': 'Item Author',
+        'url': 'http://item/author',
+        'image': 'http://item/pic.jpg',
+      },
+    }, {
+      'objectType': 'note',
+      'content': 'hey',
+      'author': {'displayName': 'New Author'},
+    }], activities)
+
+  def test_to_as1_singular_author_not_dict(self):
+    with self.assertRaises(ValueError):
+      to_as1({'author': 'Ms. Foo', 'items': []})
+    with self.assertRaises(ValueError):
+      to_as1({'items': [{'author': 'Ms. Foo'}]})
+
   def test_to_as1_author_not_dict(self):
     """Based on output from https://rss2json.com/
 
