@@ -59,6 +59,13 @@ def from_as1(activities, actor=None, title=None, feed_url=None, home_page_url=No
       # so don't use it. https://github.com/snarfed/granary/issues/456
       white_space_pre=False)
     obj_title = obj.get('title') or obj.get('displayName')
+    # JSON Feed tags are plain strings. Mirror atom.from_as1's category
+    # filter: hashtag (or untyped) tags only, not person mentions or
+    # like/share activity tags.
+    tags = [tag['displayName'] for tag in as1.get_objects(obj, 'tags')
+            if tag.get('displayName')
+            and util.get_first(tag, 'objectType') in ('hashtag', None)
+            and not tag.get('verb')] or None
     item = {
       'id': obj.get('id') or obj.get('url'),
       'url': obj.get('url'),
@@ -68,13 +75,7 @@ def from_as1(activities, actor=None, title=None, feed_url=None, home_page_url=No
       'content_html': content,
       'date_published': obj.get('published'),
       'date_modified': obj.get('updated'),
-      # JSON Feed tags are plain strings. Mirror atom.from_as1's category
-      # filter: hashtag (or untyped) tags only, not person mentions or
-      # like/share activity tags.
-      'tags': [tag['displayName'] for tag in as1.get_objects(obj, 'tags')
-               if tag.get('displayName')
-               and util.get_first(tag, 'objectType') in ('hashtag', None)
-               and not tag.get('verb')] or None,
+      'tags': tags,
       'authors': [{
         'name': actor_name(author),
         'url': author.get('url'),
@@ -160,6 +161,10 @@ def to_as1(jsonfeed):
     author = util.get_first(item, 'authors') or feed_author
     if not isinstance(author, dict):
       raise ValueError(f'Expected author to be dict; got {author!r}')
+    tags = [{'objectType': 'hashtag', 'displayName': tag}
+            for tag in (item.get('tags')
+                        if isinstance(item.get('tags'), (list, tuple)) else [])
+            if isinstance(tag, str) and tag]
     activities.append(Source.postprocess_activity({
       'objectType': 'article' if item.get('title') else 'note',
       'title': item.get('title'),
@@ -169,10 +174,7 @@ def to_as1(jsonfeed):
       'id': str(item.get('id') or ''),
       'published': item.get('date_published'),
       'updated': item.get('date_modified'),
-      'tags': [{'objectType': 'hashtag', 'displayName': tag}
-               for tag in (item.get('tags')
-                           if isinstance(item.get('tags'), (list, tuple)) else [])
-               if isinstance(tag, str) and tag],
+      'tags': tags,
       'url': item.get('url'),
       'image': [{'url': item.get('image')}],
       'author': {
