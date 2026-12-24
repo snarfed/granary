@@ -269,7 +269,7 @@ class JsonFeedTest(testutil.TestCase):
       'author': 'Ms. Foo',
       'items': [{'content_text': 'hi', 'author': 'Ms. Foo'}],
     })
-    self.assert_equals({}, actor)
+    self.assert_equals({'objectType': 'person'}, actor)
     self.assert_equals([{
       'objectType': 'note',
       'content': 'hi',
