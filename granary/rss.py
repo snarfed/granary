@@ -152,6 +152,8 @@ def from_as1(activities, actor=None, title=None, feed_url=None,
         continue
 
       url = stream.get('url') or ''
+      if not url:
+        continue
       mime = mimetypes.guess_type(url, strict=False)[0] or ''
       if (as1.object_type(att) in ('audio', 'video') or
           mime and mime.split('/')[0] in ('audio', 'video')):
