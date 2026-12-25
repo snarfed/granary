@@ -198,6 +198,10 @@ class AtomTest(testutil.TestCase):
           # no type attribute: guessed from the href extension
           'objectType': 'video',
           'stream': {'url': 'http://a/vidjo.mov'},
+        }, {
+          # bad length: kept, without a size
+          'objectType': 'audio',
+          'stream': {'url': 'http://a/bad-length.mp3'},
         }],
         'image': [{
           'url': 'http://a/pic.jpg',
@@ -212,6 +216,8 @@ class AtomTest(testutil.TestCase):
   <link rel="enclosure" href="http://a/pic.jpg" type="image/jpeg" length="456" />
   <link rel="enclosure" href="http://a/doc.pdf" type="application/pdf" />
   <link rel="enclosure" type="audio/mpeg" />
+  <link rel="enclosure" href="http://a/bad-length.mp3" type="audio/mpeg" length="²" />
+  <link rel="enclosure" href="http://[bad/x.mp3" />
 </entry>
 """))
 

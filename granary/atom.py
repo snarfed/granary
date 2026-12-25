@@ -260,11 +260,15 @@ def _to_as1(entry, feed_author=None):
     href = link.get('href')
     if not href:
       continue
-    mime = (link.get('type') or '').split(';')[0].strip() or \
-      mimetypes.guess_type(href, strict=False)[0] or ''
+    try:
+      mime = ((link.get('type') or '').split(';')[0].strip()
+              or mimetypes.guess_type(href, strict=False)[0] or '')
+    except ValueError:
+      # malformed href, eg http://[bad/x.mp3; skip this enclosure
+      continue
     type = mime.split('/')[0]
     length = link.get('length')
-    size = int(length) if length and length.isdigit() else None
+    size = int(length) if util.is_int(length) else None
     if type in ('audio', 'video'):
       attachments.append({
         'objectType': type,
