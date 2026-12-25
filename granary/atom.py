@@ -248,6 +248,39 @@ def _to_as1(entry, feed_author=None):
     text = ElementTree.tostring(content, 'utf-8', 'text').decode('utf-8')
     obj['content'] = re.sub(r'\s+', ' ', text.strip())
 
+  # Enclosure links are how Atom carries attachments (eg podcast audio);
+  # from_as1 emits them and rss.to_as1 reads the RSS equivalent, so don't
+  # drop them here. Mirror rss.to_as1: audio/video become stream
+  # attachments, images become image objects.
+  attachments = []
+  images = []
+  for link in entry.iterfind('atom:link', NAMESPACES):
+    if link.get('rel') != 'enclosure':
+      continue
+    href = link.get('href')
+    if not href:
+      continue
+    try:
+      urllib.parse.urlsplit(href)  # guess_type doesn't validate before Python 3.11
+      mime = ((link.get('type') or '').split(';')[0].strip()
+              or mimetypes.guess_type(href, strict=False)[0] or '')
+    except ValueError:
+      continue
+    type = mime.split('/')[0]
+    length = link.get('length')
+    size = int(length) if util.is_int(length) else None
+    if type in ('audio', 'video'):
+      attachments.append({
+        'objectType': type,
+        'stream': {'url': href, 'size': size},
+      })
+    elif type == 'image':
+      images.append({'url': href, 'mimeType': mime, 'size': size})
+  if attachments:
+    obj['attachments'] = attachments
+  if images:
+    obj['image'] = images
+
   point = _text(entry, 'georss:point')
   if point:
     lat, long = point.split(' ')

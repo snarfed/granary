@@ -185,6 +185,42 @@ class AtomTest(testutil.TestCase):
 </entry>
 """))
 
+  def test_to_as1_enclosures(self):
+    self.assert_equals([{
+      'objectType': 'activity',
+      'verb': 'post',
+      'object': {
+        'objectType': 'note',
+        'attachments': [{
+          'objectType': 'audio',
+          'stream': {'url': 'http://a/podcast.mp3', 'size': 123},
+        }, {
+          # no type attribute: guessed from the href extension
+          'objectType': 'video',
+          'stream': {'url': 'http://a/vidjo.mov'},
+        }, {
+          # bad length: kept, without a size
+          'objectType': 'audio',
+          'stream': {'url': 'http://a/bad-length.mp3'},
+        }],
+        'image': [{
+          'url': 'http://a/pic.jpg',
+          'mimeType': 'image/jpeg',
+          'size': 456,
+        }],
+      },
+    }], atom.to_as1("""<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns="http://www.w3.org/2005/Atom">
+  <link rel="enclosure" href="http://a/podcast.mp3" type="audio/mpeg" length="123" />
+  <link rel="enclosure" href="http://a/vidjo.mov" />
+  <link rel="enclosure" href="http://a/pic.jpg" type="image/jpeg" length="456" />
+  <link rel="enclosure" href="http://a/doc.pdf" type="application/pdf" />
+  <link rel="enclosure" type="audio/mpeg" />
+  <link rel="enclosure" href="http://a/bad-length.mp3" type="audio/mpeg" length="²" />
+  <link rel="enclosure" href="http://[bad/x.mp3" />
+</entry>
+"""))
+
   def test_to_as1_like(self):
     for atom_obj, as_obj in (
         ('foo', {'objectType': 'note', 'id': 'foo', 'url': 'foo'}),
