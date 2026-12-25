@@ -261,15 +261,10 @@ def _to_as1(entry, feed_author=None):
     if not href:
       continue
     try:
-      netloc = urllib.parse.urlsplit(href).netloc
+      urllib.parse.urlsplit(href)  # guess_type doesn't validate before Python 3.11
       mime = ((link.get('type') or '').split(';')[0].strip()
               or mimetypes.guess_type(href, strict=False)[0] or '')
     except ValueError:
-      # malformed href, eg http://[bad/x.mp3; skip this enclosure
-      continue
-    if netloc.count('[') != netloc.count(']'):
-      # unclosed IPv6 bracket; urlsplit/guess_type only raise for
-      # this on newer Pythons, so check explicitly for older ones
       continue
     type = mime.split('/')[0]
     length = link.get('length')
