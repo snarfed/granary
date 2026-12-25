@@ -270,8 +270,17 @@ def to_as1(rss):
       author = actor
 
     object_type = 'note'
-    content = (entry.get('summary')
-               or entry.get('content', [{}])[0].get('value')
+    # <content:encoded> holds the full body while <description> is often
+    # just an excerpt (eg WordPress), so prefer it. feedparser puts
+    # <content:encoded> in entry.content with type text/html, while
+    # <media:description> alt text lands there as text/plain, so only
+    # prefer HTML content to avoid replacing the post text with alt text.
+    contents = entry.get('content') or [{}]
+    content = (next((c.get('value') for c in contents
+                     if c.get('type') in ('text/html',
+                                          'application/xhtml+xml')), None)
+               or entry.get('summary')
+               or contents[0].get('value')
                or entry.get('description'))
     title = entry.get('title')
     if content and title:

@@ -252,6 +252,27 @@ The original post]]></description>
 </rss>
 """)[0]['object'])
 
+  def test_to_as1_content_encoded_preferred_over_description(self):
+    # WordPress-style feeds put an excerpt in <description> and the full
+    # body in <content:encoded>; the full body should win.
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': 'my title',
+        'content': '<p>full body</p>',
+      }, rss.to_as1(
+"""\
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>my title</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<p>full body</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
   def test_title_html(self):
     got = rss.from_as1([{
         'objectType': 'article',
