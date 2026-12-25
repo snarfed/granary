@@ -239,10 +239,19 @@ def to_as1(rss):
   # just an excerpt (eg WordPress), so prefer it below. feedparser also
   # puts <media:description> alt text and <itunes:summary> in
   # entry.content, with no reliable marker distinguishing them (it
-  # rewrites their type to text/html when the value looks like HTML),
-  # so read <content:encoded> from the raw XML, aligned by item order.
-  # If the XML doesn't parse or the item count doesn't line up with
-  # feedparser's entries, fall back to the summary as before.
+  # rewrites their type to text/html when the value looks like HTML).
+  # So use the raw XML only to identify *which* entry.content value is
+  # <content:encoded>, by matching plain text; the content itself
+  # always comes from feedparser, which handles encodings and strips
+  # script tags, event handlers, etc. If the XML doesn't parse, the
+  # item count doesn't line up, or nothing matches, fall back to the
+  # summary as before.
+  def plain_text(html):
+    soup = util.parse_html(html)
+    for tag in soup(['script', 'style']):
+      tag.decompose()
+    return ' '.join(soup.get_text().split())
+
   entries = parsed.get('entries', [])
   content_encoded = [None] * len(entries)
   if isinstance(rss, (str, bytes)):
@@ -255,14 +264,23 @@ def to_as1(rss):
       items = [elem for elem in root.iter()
                if elem.tag.rpartition('}')[2] == 'item']
       if len(items) == len(entries):
-        for i, item in enumerate(items):
+        for i, (item, entry) in enumerate(zip(items, entries)):
           encoded = item.find(
             '{http://purl.org/rss/1.0/modules/content/}encoded')
-          if encoded is not None:
-            content_encoded[i] = ''.join(
-              [encoded.text or ''] +
-              [ElementTree.tostring(child, encoding='unicode')
-               for child in encoded])
+          if encoded is None:
+            continue
+          raw = ''.join(
+            [encoded.text or ''] +
+            [ElementTree.tostring(child, encoding='unicode')
+             for child in encoded])
+          raw_text = plain_text(raw)
+          if not raw_text:
+            continue
+          for candidate in entry.get('content', []):
+            value = candidate.get('value')
+            if value and plain_text(value) == raw_text:
+              content_encoded[i] = value
+              break
 
   for entry, encoded in zip(entries, content_encoded):
     id = entry.get('id')
@@ -300,9 +318,9 @@ def to_as1(rss):
       author = actor
 
     object_type = 'note'
-    # Prefer <content:encoded> (see above), unless it's empty markup
-    # like <p></p> or <p>&nbsp;</p>, which shouldn't win over real text.
-    if encoded and util.parse_html(encoded).get_text().strip():
+    # Prefer <content:encoded> (see above). Empty markup like <p></p>
+    # never matches above, so it can't win over real text.
+    if encoded:
       content = encoded
     else:
       content = (entry.get('summary')
@@ -310,9 +328,16 @@ def to_as1(rss):
                  or entry.get('description'))
     title = entry.get('title')
     if content and title:
-      # content is often HTML; compare the title against its plain text
-      plain = util.parse_html(content).get_text().strip()
-      if plain.startswith(title.removesuffix('…').removesuffix('...')):
+      # content is often HTML; compare the title against its plain
+      # text. A truncated (ellipsized) title that's a prefix of the
+      # content, or a title that is the whole content, means this is
+      # a note. But an article whose HTML body starts with its title
+      # as a heading, eg <h1>My title</h1><p>..., keeps its title.
+      plain = plain_text(content)
+      truncated = title.endswith(('…', '...'))
+      if plain.startswith(title.removesuffix('…').removesuffix('...')) and (
+          truncated or plain == title
+          or not content.lstrip().startswith('<')):
         title = None
       else:
         object_type = 'article'

@@ -351,6 +351,69 @@ The original post]]></description>
 </rss>
 """)[0]['object'])
 
+  def test_to_as1_content_encoded_sanitized_by_feedparser(self):
+    # Content comes from feedparser, not the raw XML, so script tags
+    # and event handlers in <content:encoded> are stripped.
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': 'my title',
+        'content': '<p>full <a>body</a></p>',
+      }, rss.to_as1(
+"""\
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>my title</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<p>full <script>alert(1)</script><a onclick="x()">body</a></p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_content_encoded_title_heading(self):
+    # An article whose body starts with its title as a heading keeps
+    # its title and stays an article.
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': 'My title',
+        'content': '<h1>My title</h1><p>body text</p>',
+      }, rss.to_as1(
+"""\
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>My title</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<h1>My title</h1><p>body text</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_content_encoded_non_utf8(self):
+    # A feed declaring a non-UTF-8 encoding: feedparser decodes it, so
+    # the full body still wins and isn't garbled.
+    feed = """\
+<?xml version='1.0' encoding='ISO-8859-1'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>caf\xe9 title</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<p>caf\xe9 full body</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""".encode('iso-8859-1')
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': 'caf\xe9 title',
+        'content': '<p>caf\xe9 full body</p>',
+      }, rss.to_as1(feed)[0]['object'])
+
   def test_title_html(self):
     got = rss.from_as1([{
         'objectType': 'article',
