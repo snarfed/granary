@@ -273,6 +273,84 @@ The original post]]></description>
 </rss>
 """)[0]['object'])
 
+  def test_to_as1_media_description_html_not_content(self):
+    # <media:description type="html"> is image alt text, not the post
+    # body, even though feedparser puts it in entry.content as text/html.
+    self.assert_equals({
+        'objectType': 'note',
+        'content': 'post text',
+        'image': [{
+          'url': 'http://example.com/a.png',
+          'mimeType': 'image/png',
+          'displayName': 'alt text',
+        }],
+      }, rss.to_as1("""\
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <item>
+    <description>post text</description>
+    <media:content url="http://example.com/a.png" type="image/png">
+      <media:description type="html">alt text</media:description>
+    </media:content>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_itunes_summary_not_content(self):
+    # <itunes:summary> with HTML also lands in entry.content as
+    # text/html; it shouldn't replace the description.
+    self.assert_equals({
+        'objectType': 'note',
+        'content': 'description text',
+      }, rss.to_as1("""\
+<rss version="2.0"
+     xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+<channel>
+  <item>
+    <description>description text</description>
+    <itunes:summary>&lt;p&gt;itunes summary&lt;/p&gt;</itunes:summary>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_empty_content_encoded(self):
+    # Empty markup in <content:encoded> shouldn't win over real text.
+    for encoded in ('<p></p>', '<p>&nbsp;</p>'):
+      self.assert_equals({
+          'objectType': 'note',
+          'content': 'real text',
+        }, rss.to_as1(f"""\
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <description>real text</description>
+    <content:encoded><![CDATA[{encoded}]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_content_encoded_title_prefix(self):
+    # A truncated title that's a prefix of the full body's plain text
+    # still makes this a note, without displayName, even though the
+    # body itself is HTML.
+    self.assert_equals({
+        'objectType': 'note',
+        'content': '<p>lorem ipsum foo</p>',
+      }, rss.to_as1("""\
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>lorem ips…</title>
+    <description>lorem ipsum foo</description>
+    <content:encoded><![CDATA[<p>lorem ipsum foo</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
   def test_title_html(self):
     got = rss.from_as1([{
         'objectType': 'article',

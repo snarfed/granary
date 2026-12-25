@@ -18,6 +18,7 @@ from datetime import datetime, time, timezone
 import logging
 from itertools import zip_longest
 import mimetypes
+from xml.etree import ElementTree
 
 import dateutil.parser
 from feedgen.feed import FeedGenerator
@@ -234,7 +235,36 @@ def to_as1(rss):
   def as_int(val):
     return int(val) if util.is_int(val) else val
 
-  for entry in parsed.get('entries', []):
+  # <content:encoded> holds the full body while <description> is often
+  # just an excerpt (eg WordPress), so prefer it below. feedparser also
+  # puts <media:description> alt text and <itunes:summary> in
+  # entry.content, with no reliable marker distinguishing them (it
+  # rewrites their type to text/html when the value looks like HTML),
+  # so read <content:encoded> from the raw XML, aligned by item order.
+  # If the XML doesn't parse or the item count doesn't line up with
+  # feedparser's entries, fall back to the summary as before.
+  entries = parsed.get('entries', [])
+  content_encoded = [None] * len(entries)
+  if isinstance(rss, (str, bytes)):
+    try:
+      root = ElementTree.fromstring(
+        rss.encode('utf-8') if isinstance(rss, str) else rss)
+    except ElementTree.ParseError:
+      root = None
+    if root is not None:
+      items = [elem for elem in root.iter()
+               if elem.tag.rpartition('}')[2] == 'item']
+      if len(items) == len(entries):
+        for i, item in enumerate(items):
+          encoded = item.find(
+            '{http://purl.org/rss/1.0/modules/content/}encoded')
+          if encoded is not None:
+            content_encoded[i] = ''.join(
+              [encoded.text or ''] +
+              [ElementTree.tostring(child, encoding='unicode')
+               for child in encoded])
+
+  for entry, encoded in zip(entries, content_encoded):
     id = entry.get('id')
     uri = entry.get('uri') or entry.get('link')
     attachments = []
@@ -270,21 +300,19 @@ def to_as1(rss):
       author = actor
 
     object_type = 'note'
-    # <content:encoded> holds the full body while <description> is often
-    # just an excerpt (eg WordPress), so prefer it. feedparser puts
-    # <content:encoded> in entry.content with type text/html, while
-    # <media:description> alt text lands there as text/plain, so only
-    # prefer HTML content to avoid replacing the post text with alt text.
-    contents = entry.get('content') or [{}]
-    content = (next((c.get('value') for c in contents
-                     if c.get('type') in ('text/html',
-                                          'application/xhtml+xml')), None)
-               or entry.get('summary')
-               or contents[0].get('value')
-               or entry.get('description'))
+    # Prefer <content:encoded> (see above), unless it's empty markup
+    # like <p></p> or <p>&nbsp;</p>, which shouldn't win over real text.
+    if encoded and util.parse_html(encoded).get_text().strip():
+      content = encoded
+    else:
+      content = (entry.get('summary')
+                 or entry.get('content', [{}])[0].get('value')
+                 or entry.get('description'))
     title = entry.get('title')
     if content and title:
-      if content.startswith(title.removesuffix('…').removesuffix('...')):
+      # content is often HTML; compare the title against its plain text
+      plain = util.parse_html(content).get_text().strip()
+      if plain.startswith(title.removesuffix('…').removesuffix('...')):
         title = None
       else:
         object_type = 'article'
