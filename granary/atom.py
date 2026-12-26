@@ -283,7 +283,7 @@ def _to_as1(entry, feed_author=None):
 
   point = _text(entry, 'georss:point')
   if point:
-    lat, long = point.split(' ')
+    lat, long = point.split()
     obj['location'].update({
       'latitude': float(lat),
       'longitude': float(long),
