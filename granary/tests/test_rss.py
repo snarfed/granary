@@ -414,6 +414,90 @@ The original post]]></description>
         'content': '<p>caf\xe9 full body</p>',
       }, rss.to_as1(feed)[0]['object'])
 
+  def test_to_as1_non_utf8_str(self):
+    # Real callers pass str, already decoded, even when the feed
+    # declares a non-UTF-8 encoding. That must not raise (GB2312,
+    # Shift_JIS and EUC-KR did) or garble/fall back to the excerpt
+    # (ISO-8859-1 did), with or without <content:encoded>.
+    for encoding, title, body in (
+        ('GB2312', '中文标题', '中文全文内容'),
+        ('Shift_JIS', '日本語タイトル', '日本語の全文'),
+        ('EUC-KR', '한국어 제목', '한국어 본문'),
+        ('ISO-8859-1', 'café title', 'café full body'),
+    ):
+      self.assert_equals({
+          'objectType': 'article',
+          'displayName': title,
+          'content': f'<p>{body}</p>',
+        }, rss.to_as1(f"""\
+<?xml version='1.0' encoding='{encoding}'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>{title}</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<p>{body}</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'], msg=encoding)
+      self.assert_equals({
+          'objectType': 'article',
+          'displayName': title,
+          'content': 'short excerpt',
+        }, rss.to_as1(f"""\
+<?xml version='1.0' encoding='{encoding}'?>
+<rss version="2.0">
+<channel>
+  <item>
+    <title>{title}</title>
+    <description>short excerpt</description>
+  </item>
+</channel>
+</rss>
+""")[0]['object'], msg=encoding)
+
+  def test_to_as1_title_prefix_note(self):
+    # A title that's an exact prefix of the content is a note even
+    # without an ellipsis, including when the HTML body has paragraph
+    # breaks inside the title's span.
+    for encoded in ('<p>lorem ipsum foo</p>',
+                    '<p>lorem</p><p>ipsum foo</p>'):
+      self.assert_equals({
+          'objectType': 'note',
+          'content': encoded,
+        }, rss.to_as1(f"""\
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>lorem ipsum</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[{encoded}]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'], msg=encoded)
+
+  def test_to_as1_title_whitespace_and_lt_note(self):
+    # Plain text posts whose title contains double spaces, a newline
+    # and '<' are still notes when the title prefixes the content.
+    self.assert_equals({
+        'objectType': 'note',
+        'content': 'a  b\nc < d e f',
+      }, rss.to_as1(
+"""\
+<rss version="2.0">
+<channel>
+  <item>
+    <title>a  b
+c &lt; d</title>
+    <description>a  b
+c &lt; d e f</description>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
   def test_title_html(self):
     got = rss.from_as1([{
         'objectType': 'article',
