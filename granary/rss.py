@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 
 CONTENT_TYPE = 'application/rss+xml; charset=utf-8'
 CONTENT_TYPE_RDF = 'application/rdf+xml'
+# ElementTree's syntax for namespaced tags is {namespace URI}name
 CONTENT_ENCODED = '{http://purl.org/rss/1.0/modules/content/}encoded'
 XML_ENCODING_RE = re.compile(r'''^(\ufeff?<\?xml[^>]*?\s)encoding\s*=\s*(["'])[^"'>]*\2''')
 
