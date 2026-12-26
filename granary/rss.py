@@ -260,7 +260,7 @@ def to_as1(rss):
     soup = util.parse_html(html)
     for tag in soup(['script', 'style']):
       tag.decompose()
-    return ' '.join(soup.get_text().split())
+    return ' '.join(soup.get_text(separator=' ').split())
 
   entries = parsed.get('entries', [])
   content_encoded = [None] * len(entries)
@@ -356,17 +356,18 @@ def to_as1(rss):
         soup = util.parse_html(content)
         for tag in soup(['script', 'style']):
           tag.decompose()
-        plain = normalize(soup.get_text())
+        plain = normalize(soup.get_text(separator=' '))
         elem = soup.find(True)
         while elem is not None and elem.name in (
             'html', 'body', 'main', 'article', 'section', 'div'):
-          elem = elem.find(True, recursive=False)
+          elem = next((child for child in elem.find_all(True, recursive=False)
+                       if child.name != 'head'), None)
         if elem is not None and elem.name in (
             'h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
           before = ''.join(
             s for s in elem.previous_elements if isinstance(s, str))
           starts_with_heading = (
-            normalize(elem.get_text()) == title_text
+            normalize(elem.get_text(separator=' ')) == title_text
             and not before.strip() and plain != title_text)
       else:
         plain = normalize(content)
