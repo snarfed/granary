@@ -16,21 +16,21 @@ Documentation = 'https://granary.readthedocs.io/'
 
 [project]
 name = 'granary'
-version = '13.0'
+version = '14.0'
 description = 'The social web translator'
 readme = 'README.md'
 authors = [
     { name='Ryan Barrett', email='granary@ryanb.org' },
 ]
 license = 'CC0-1.0'
-requires-python = '>=3.9'
+requires-python = '>=3.11'
 keywords = ['social', 'facebook', 'flickr', 'github', 'instagram', 'twitter', 'activitystreams', 'html', 'microformats2', 'meetup', 'mf2', 'atom', 'rss', 'jsonfeed']
 classifiers = [
     'Development Status :: 5 - Production/Stable',
     'Intended Audience :: Developers',
     'Environment :: Web Environment',
     'Programming Language :: Python :: 3',
-    'Programming Language :: Python :: 3.9',
+    'Programming Language :: Python :: 3.11',
     'Topic :: Software Development :: Libraries :: Python Modules',
 ]
 

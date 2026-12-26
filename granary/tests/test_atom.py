@@ -218,6 +218,7 @@ class AtomTest(testutil.TestCase):
   <link rel="enclosure" type="audio/mpeg" />
   <link rel="enclosure" href="http://a/bad-length.mp3" type="audio/mpeg" length="²" />
   <link rel="enclosure" href="http://[bad/x.mp3" />
+  <link rel="enclosure" href="http://[bad/y.mp3" type="audio/mpeg" />
 </entry>
 """))
 

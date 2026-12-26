@@ -261,7 +261,7 @@ def _to_as1(entry, feed_author=None):
     if not href:
       continue
     try:
-      urllib.parse.urlsplit(href)  # guess_type doesn't validate before Python 3.11
+      urllib.parse.urlsplit(href)  # raises ValueError if href is invalid
       mime = ((link.get('type') or '').split(';')[0].strip()
               or mimetypes.guess_type(href, strict=False)[0] or '')
     except ValueError:

@@ -3,7 +3,6 @@ import copy
 from io import BytesIO
 import os.path
 import socket
-import urllib.parse
 from urllib.parse import quote
 
 from granary import as2
@@ -750,19 +749,9 @@ not RSS!
                        requests.exceptions.InvalidURL('foo'))
 
   def test_url_bad_url_invalid_brackets(self):
-    url = 'http://[DOMAIN]/'
-    # Python 3.11+ rejects invalid IPv6 brackets when parsing the URL; older
-    # versions don't, so the bad URL instead fails when we try to fetch it.
-    try:
-      urllib.parse.urlparse(url)
-    except ValueError:
-      expected = 'Invalid url'
-    else:
-      self.mock_get.side_effect = requests.exceptions.InvalidURL('foo')
-      expected = 'Bad URL'
-    resp = client.get(f'/url?url={url}&input=html&output=atom')
+    resp = client.get('/url?url=http://[DOMAIN]/&input=html&output=atom')
     self.assert_equals(400, resp.status_code)
-    self.assertIn(expected, resp.get_data(as_text=True))
+    self.assertIn('Invalid url', resp.get_data(as_text=True))
 
   def test_url_fetch_fails(self):
     self.mock_get.side_effect = socket.timeout('')

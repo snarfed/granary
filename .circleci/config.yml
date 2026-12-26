@@ -50,8 +50,11 @@ jobs:
               lowest-direct)
                 # resolve third-party packages at lowest-direct floors and our own
                 # packages at head, from the git refs in requirements.txt, so that
-                # we can depend on unreleased versions of them
-                grep 'git+' requirements.txt | xargs uv pip install --system --no-sources --resolution=lowest-direct '.[app,tests]'
+                # we can depend on unreleased versions of them.
+                #
+                # cffi is a dep of secp256k1, which uv treats as direct since it's a git
+                # ref. older versions don't support Python 3.11.
+                grep 'git+' requirements.txt | xargs uv pip install --system --no-sources --resolution=lowest-direct '.[app,tests]' 'cffi>=1.15.1'
                 ;;
             esac
 
@@ -107,6 +110,6 @@ workflows:
           python: '3.14'
           deps: pinned
       - build:
-          name: python-3.9-lowest-direct
-          python: '3.9'
+          name: python-3.11-lowest-direct
+          python: '3.11'
           deps: lowest-direct
