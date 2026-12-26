@@ -16,7 +16,7 @@ Documentation = 'https://granary.readthedocs.io/'
 
 [project]
 name = 'granary'
-version = '12.0'
+version = '13.0'
 description = 'The social web translator'
 readme = 'README.md'
 authors = [
@@ -45,14 +45,14 @@ dependencies = [
     'nh3>=0.3',
     'oauth-dropins>=9.0',
     'python-dateutil>=2.8.1',
-    'pywebutil[html]>=3.0',
+    'pywebutil[html]>=4.0',
     'requests>=2.22',
 ]
 
 [project.optional-dependencies]
 bluesky = [
-    'arroba>=0.4',
-    'lexrpc>=3.0',
+    'arroba>=3.2',
+    'lexrpc>=3.1',
     'multiformats>=0.3.1',
     'oauth-dropins[bluesky]>=9.0',
     'requests-oauth2client>=1.8.0',
@@ -92,7 +92,7 @@ app = [
     'google-cloud-ndb>=1.10.1',
     'granary[bluesky,farcaster,flickr,nostr,reddit,rss,twitter]',
     'gunicorn>=20.1.0',
-    'pywebutil[google-cloud]>=3.0',
+    'pywebutil[google-cloud]>=4.0',
     'ujson>=5.7.0',
     'werkzeug>=3.0.0',
 ]

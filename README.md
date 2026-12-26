@@ -310,7 +310,7 @@ On the open source side, there are many related projects. [php-mf2-shim](https:/
 Changelog
 ---
 
-### 13.0 - unreleased
+### 13.0 - 2026-12-26
 
 _Breaking changes:_
 
@@ -359,14 +359,21 @@ _Non-breaking changes:_
   * Convert [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links, ie `url` `Link`s with `rel` `alternate` or `canonical`, to/from AS1.
   * Convert AS1 `link` attachments to/from [FEP-8967](https://codeberg.org/fediverse/fep/src/branch/main/fep/8967/fep-8967.md) `Link` attachments with `preview` ([bridgy-fed#2286](https://github.com/snarfed/bridgy-fed/issues/2286)).
   * Convert actors' non-standard AS1 `pronouns` field to/from `PropertyValue` attachments named `Pronouns` ([bridgy-fed#2773](https://github.com/snarfed/bridgy-fed/issues/2773)).
+  * Convert [FEP-9967](https://codeberg.org/fediverse/fep/src/branch/main/fep/9967/fep-9967.md) poll votes, ie `Note`s with `name` and no `content`, to/from the new non-standard AS1 `objectType: vote`.
 * `atom`:
   * `from_as1`, `activities_to_atom`: bug fix for string `inReplyTo` values, which generated one empty `thr:in-reply-to` element per character. Also fall back to `id` for `thr:in-reply-to` `href` when there's no `url`.
+  * `to_as1`:
+    * Convert `enclosure` links to `image`s and audio and video `attachments` ([#1232](https://github.com/snarfed/granary/pull/1232)).
+    * Bug fix, preserve `activity:object-type` in objects without titles. Previously, they were always `note`s.
+    * Bug fix, allow any whitespace between the coordinates in `georss:point`, not just a single space.
 * `bluesky`:
   * Convert actors' non-standard AS1 `pronouns` field to/from the `pronouns` field in `app.bsky.actor.profile` records ([bridgy-fed#2773](https://github.com/snarfed/bridgy-fed/issues/2773)).
   * Convert AS1 event `image`s to/from the non-standard `media` field in `community.lexicon.calendar.event` records that Smoke Signal, atmo.rsvp, and others use.
   * Convert to/from [Grain](https://grain.social/) `social.grain.*` records ([bridgy-fed#2739](https://github.com/snarfed/bridgy-fed/issues/2739)).
   * Convert to/from [Spark](https://sprk.so/) `so.sprk.graph.follow` and `so.sprk.graph.block` records.
   * Convert actor `url`/`urls` to/from [Bluesky profile links](https://bsky.social/about/blog/10-22-2026-introducing-profile-links), ie [`app.bsky.actor.link`](https://github.com/bluesky-social/atproto/blob/main/lexicons/app/bsky/actor/link.json) records and `app.bsky.actor.profile`'s `links` field.
+  * Convert AS1 `vote` objects, ie poll votes, to/from `community.blacksky.assembly.vote` records. Only supports agree votes. `from_as1` leaves `subject` blank for the caller to fill in.
+  * `Bluesky`: if `pds_url` isn't provided, resolve the user's handle and DID document to find their PDS.
   * `at_uri_to_web_url`: add `grain.social` gallery URLs.
   * `to_as1`:
     * Stop adding `https://[handle]/` to actor `urls`, since handle domains aren't always web sites ([bridgy-fed#2677](https://github.com/snarfed/bridgy-fed/issues/2677)).
@@ -381,6 +388,9 @@ _Non-breaking changes:_
   * `Bluesky.truncate`: limit text to the lexicon's `maxLength`, in bytes, as well as `maxGraphemes`.
   * `Bluesky.upload_media`: bug fix, raise `ValueError` for files over 5MB instead of silently truncating them.
   * `Bluesky.create`, `Bluesky.update`: raise `ValueError` for images over the `app.bsky.embed.images` lexicon's `maxSize`, currently 2MB.
+* `jsonfeed`:
+  * Convert `tags` to/from AS1 hashtags.
+  * `to_as1`: support JSON Feed 1.0's `author` field, in both feeds and items.
 * `microformats2`:
   * `object_to_html`, `json_to_html`, `activities_to_html`, `render_content`: for shares, likes, and favorites, render the original post's content as truncated plain text, and don't use the content as `p-name` ([bridgy-fed#2801](https://github.com/snarfed/bridgy-fed/issues/2801)).
   * `to_as1`:
@@ -403,6 +413,7 @@ _Non-breaking changes:_
   * Add new `web_url_to_uri` function that converts web client URLs like `https://njump.me/alice@example.com` to `nostr:` URIs.
   * `id_for`: always serialize events as compact JSON, as [NIP-01](https://nips.nostr.com/1) requires. Previously, event ids depended on the installed JSON module's default separator characters.
 * `rss`:
+  * `from_as1`: bug fix, don't let images replace audio or video enclosures, since items can only have one. If an item has multiple images, use the first.
   * `to_as1`:
     * Prefer `<content:encoded>`, which usually has the full post, over `<description>`, which is often just an excerpt.
     * Bug fix, ignore the XML declaration's `encoding`, since the input is already decoded. Previously, this garbled non-ASCII text in feeds that declared encodings like GB2312 and Shift_JIS.
@@ -416,7 +427,7 @@ _Non-breaking changes:_
   * `from_as1`: truncate actors' display names to 32 bytes and bios to 256 bytes.
 * `twitter`:
   * `create`, `preview`: allow media URLs whose `Content-Type` has parameters, eg `image/jpeg; charset=binary`.
-  `create`: media errors no longer include HTML links in `error_plain`.
+  * `create`: media errors no longer include HTML links in `error_plain`.
 
 
 ### 12.0 - 2026-10-18
