@@ -252,6 +252,252 @@ The original post]]></description>
 </rss>
 """)[0]['object'])
 
+  def test_to_as1_content_encoded_preferred_over_description(self):
+    # WordPress-style feeds put an excerpt in <description> and the full
+    # body in <content:encoded>; the full body should win.
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': 'my title',
+        'content': '<p>full body</p>',
+      }, rss.to_as1(
+"""\
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>my title</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<p>full body</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_media_description_html_not_content(self):
+    # <media:description type="html"> is image alt text, not the post
+    # body, even though feedparser puts it in entry.content as text/html.
+    self.assert_equals({
+        'objectType': 'note',
+        'content': 'post text',
+        'image': [{
+          'url': 'http://example.com/a.png',
+          'mimeType': 'image/png',
+          'displayName': 'alt text',
+        }],
+      }, rss.to_as1("""\
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <item>
+    <description>post text</description>
+    <media:content url="http://example.com/a.png" type="image/png">
+      <media:description type="html">alt text</media:description>
+    </media:content>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_itunes_summary_not_content(self):
+    # <itunes:summary> with HTML also lands in entry.content as
+    # text/html; it shouldn't replace the description.
+    self.assert_equals({
+        'objectType': 'note',
+        'content': 'description text',
+      }, rss.to_as1("""\
+<rss version="2.0"
+     xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+<channel>
+  <item>
+    <description>description text</description>
+    <itunes:summary>&lt;p&gt;itunes summary&lt;/p&gt;</itunes:summary>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_empty_content_encoded(self):
+    # Empty markup in <content:encoded> shouldn't win over real text.
+    for encoded in ('<p></p>', '<p>&nbsp;</p>'):
+      self.assert_equals({
+          'objectType': 'note',
+          'content': 'real text',
+        }, rss.to_as1(f"""\
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <description>real text</description>
+    <content:encoded><![CDATA[{encoded}]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_content_encoded_title_prefix(self):
+    # A truncated title that's a prefix of the full body's plain text
+    # still makes this a note, without displayName, even though the
+    # body itself is HTML.
+    self.assert_equals({
+        'objectType': 'note',
+        'content': '<p>lorem ipsum foo</p>',
+      }, rss.to_as1("""\
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>lorem ips…</title>
+    <description>lorem ipsum foo</description>
+    <content:encoded><![CDATA[<p>lorem ipsum foo</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_content_encoded_sanitized_by_feedparser(self):
+    # Content comes from feedparser, not the raw XML, so script tags
+    # and event handlers in <content:encoded> are stripped.
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': 'my title',
+        'content': '<p>full <a>body</a></p>',
+      }, rss.to_as1(
+"""\
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>my title</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<p>full <script>alert(1)</script><a onclick="x()">body</a></p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_content_encoded_title_heading(self):
+    # An article whose body starts with its title as a heading keeps
+    # its title and stays an article.
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': 'My title',
+        'content': '<h1>My title</h1><p>body text</p>',
+      }, rss.to_as1(
+"""\
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>My title</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<h1>My title</h1><p>body text</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_content_encoded_non_utf8(self):
+    # A feed declaring a non-UTF-8 encoding: feedparser decodes it, so
+    # the full body still wins and isn't garbled.
+    feed = """\
+<?xml version='1.0' encoding='ISO-8859-1'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>caf\xe9 title</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<p>caf\xe9 full body</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""".encode('iso-8859-1')
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': 'caf\xe9 title',
+        'content': '<p>caf\xe9 full body</p>',
+      }, rss.to_as1(feed)[0]['object'])
+
+  def test_to_as1_non_utf8_str(self):
+    # Real callers pass str, already decoded, even when the feed
+    # declares a non-UTF-8 encoding. That must not raise (GB2312,
+    # Shift_JIS and EUC-KR did) or garble/fall back to the excerpt
+    # (ISO-8859-1 did), with or without <content:encoded>.
+    for encoding, title, body in (
+        ('GB2312', '中文标题', '中文全文内容'),
+        ('Shift_JIS', '日本語タイトル', '日本語の全文'),
+        ('EUC-KR', '한국어 제목', '한국어 본문'),
+        ('ISO-8859-1', 'café title', 'café full body'),
+    ):
+      self.assert_equals({
+          'objectType': 'article',
+          'displayName': title,
+          'content': f'<p>{body}</p>',
+        }, rss.to_as1(f"""\
+<?xml version='1.0' encoding='{encoding}'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>{title}</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<p>{body}</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+      self.assert_equals({
+          'objectType': 'article',
+          'displayName': title,
+          'content': 'short excerpt',
+        }, rss.to_as1(f"""\
+<?xml version='1.0' encoding='{encoding}'?>
+<rss version="2.0">
+<channel>
+  <item>
+    <title>{title}</title>
+    <description>short excerpt</description>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_title_prefix_note(self):
+    # A title that's an exact prefix of the content is a note even
+    # without an ellipsis, including when the HTML body has paragraph
+    # breaks inside the title's span.
+    for encoded in ('<p>lorem ipsum foo</p>',
+                    '<p>lorem</p><p>ipsum foo</p>'):
+      self.assert_equals({
+          'objectType': 'note',
+          'content': encoded,
+        }, rss.to_as1(f"""\
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>lorem ipsum</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[{encoded}]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_title_whitespace_and_lt_note(self):
+    # Plain text posts whose title contains double spaces, a newline
+    # and '<' are still notes when the title prefixes the content.
+    self.assert_equals({
+        'objectType': 'note',
+        'content': 'a  b\nc < d e f',
+      }, rss.to_as1(
+"""\
+<rss version="2.0">
+<channel>
+  <item>
+    <title>a  b
+c &lt; d</title>
+    <description>a  b
+c &lt; d e f</description>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
   def test_title_html(self):
     got = rss.from_as1([{
         'objectType': 'article',

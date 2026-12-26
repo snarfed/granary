@@ -18,6 +18,8 @@ from datetime import datetime, time, timezone
 import logging
 from itertools import zip_longest
 import mimetypes
+import re
+from xml.etree import ElementTree
 
 import dateutil.parser
 from feedgen.feed import FeedGenerator
@@ -211,6 +213,15 @@ def to_as1(rss):
   Returns:
     list of dict: ActivityStreams activity
   """
+  if isinstance(rss, str):
+    # Already decoded (both real callers pass str), so the declared
+    # encoding no longer applies. Strip it, otherwise feedparser and
+    # ElementTree below reinterpret the text in the declared encoding:
+    # multi-byte ones (GB2312, Shift_JIS, EUC-KR) garble or raise
+    # ValueError, and eg ISO-8859-1 garbles accented characters.
+    rss = re.sub(
+      r'\A(\ufeff?<\?xml[^?>]*?)\s+encoding\s*=\s*(["\'])[^"\']*\2',
+      r'\1', rss, count=1)
   parsed = feedparser.parse(rss)
   activities = []
 
@@ -234,7 +245,54 @@ def to_as1(rss):
   def as_int(val):
     return int(val) if util.is_int(val) else val
 
-  for entry in parsed.get('entries', []):
+  # <content:encoded> holds the full body while <description> is often
+  # just an excerpt (eg WordPress), so prefer it below. feedparser also
+  # puts <media:description> alt text and <itunes:summary> in
+  # entry.content, with no reliable marker distinguishing them (it
+  # rewrites their type to text/html when the value looks like HTML).
+  # So use the raw XML only to identify *which* entry.content value is
+  # <content:encoded>, by matching plain text; the content itself
+  # always comes from feedparser, which handles encodings and strips
+  # script tags, event handlers, etc. If the XML doesn't parse, the
+  # item count doesn't line up, or nothing matches, fall back to the
+  # summary as before.
+  def plain_text(html):
+    soup = util.parse_html(html)
+    for tag in soup(['script', 'style']):
+      tag.decompose()
+    return ' '.join(soup.get_text(separator=' ').split())
+
+  entries = parsed.get('entries', [])
+  content_encoded = [None] * len(entries)
+  if isinstance(rss, (str, bytes)):
+    data = rss.encode('utf-8') if isinstance(rss, str) else rss
+    try:
+      root = ElementTree.fromstring(data)
+    except (ElementTree.ParseError, ValueError, LookupError):
+      root = None
+    if root is not None:
+      items = [elem for elem in root.iter()
+               if elem.tag.rpartition('}')[2] == 'item']
+      if len(items) == len(entries):
+        for i, (item, entry) in enumerate(zip(items, entries)):
+          encoded = item.find(
+            '{http://purl.org/rss/1.0/modules/content/}encoded')
+          if encoded is None:
+            continue
+          raw = ''.join(
+            [encoded.text or ''] +
+            [ElementTree.tostring(child, encoding='unicode')
+             for child in encoded])
+          raw_text = plain_text(raw)
+          if not raw_text:
+            continue
+          for candidate in entry.get('content', []):
+            value = candidate.get('value')
+            if value and plain_text(value) == raw_text:
+              content_encoded[i] = value
+              break
+
+  for entry, encoded in zip(entries, content_encoded):
     id = entry.get('id')
     uri = entry.get('uri') or entry.get('link')
     attachments = []
@@ -270,12 +328,51 @@ def to_as1(rss):
       author = actor
 
     object_type = 'note'
-    content = (entry.get('summary')
-               or entry.get('content', [{}])[0].get('value')
-               or entry.get('description'))
+    # Prefer <content:encoded> (see above). Empty markup like <p></p>
+    # never matches above, so it can't win over real text.
+    if encoded:
+      content = encoded
+    else:
+      content = (entry.get('summary')
+                 or entry.get('content', [{}])[0].get('value')
+                 or entry.get('description'))
     title = entry.get('title')
     if content and title:
-      if content.startswith(title.removesuffix('…').removesuffix('...')):
+      # A title (truncated with an ellipsis, or exact) that's a prefix
+      # of the content means this is a note, not an article. Compare
+      # whitespace-normalized text on both sides: titles can contain
+      # double spaces or newlines, and HTML content can have paragraph
+      # or line breaks inside the title's span. Plain text content is
+      # compared as-is so a '<' in the title still matches; HTML
+      # content is compared by its plain text. The one exception is an
+      # article whose HTML body starts with its title as a heading,
+      # eg <h1>My title</h1><p>..., which keeps its title.
+      def normalize(text):
+        return ' '.join(text.split())
+
+      title_text = normalize(title.removesuffix('…').removesuffix('...'))
+      starts_with_heading = False
+      if content.lstrip().startswith('<'):
+        soup = util.parse_html(content)
+        for tag in soup(['script', 'style']):
+          tag.decompose()
+        plain = normalize(soup.get_text(separator=' '))
+        elem = soup.find(True)
+        while elem is not None and elem.name in (
+            'html', 'body', 'main', 'article', 'section', 'div'):
+          elem = next((child for child in elem.find_all(True, recursive=False)
+                       if child.name != 'head'), None)
+        if elem is not None and elem.name in (
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
+          before = ''.join(
+            s for s in elem.previous_elements if isinstance(s, str))
+          starts_with_heading = (
+            normalize(elem.get_text(separator=' ')) == title_text
+            and not before.strip() and plain != title_text)
+      else:
+        plain = normalize(content)
+      if title_text and plain.startswith(title_text) \
+          and not starts_with_heading:
         title = None
       else:
         object_type = 'article'
