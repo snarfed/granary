@@ -213,6 +213,15 @@ def to_as1(rss):
   Returns:
     list of dict: ActivityStreams activity
   """
+  if isinstance(rss, str):
+    # Already decoded (both real callers pass str), so the declared
+    # encoding no longer applies. Strip it, otherwise feedparser and
+    # ElementTree below reinterpret the text in the declared encoding:
+    # multi-byte ones (GB2312, Shift_JIS, EUC-KR) garble or raise
+    # ValueError, and eg ISO-8859-1 garbles accented characters.
+    rss = re.sub(
+      r'\A(\ufeff?<\?xml[^?>]*?)\s+encoding\s*=\s*(["\'])[^"\']*\2',
+      r'\1', rss, count=1)
   parsed = feedparser.parse(rss)
   activities = []
 
@@ -256,19 +265,7 @@ def to_as1(rss):
   entries = parsed.get('entries', [])
   content_encoded = [None] * len(entries)
   if isinstance(rss, (str, bytes)):
-    if isinstance(rss, str):
-      # Already decoded (both real callers pass str), so the declared
-      # encoding no longer applies. Strip it before re-encoding as
-      # UTF-8, otherwise ElementTree reinterprets the bytes in the
-      # declared encoding: multi-byte ones (GB2312, Shift_JIS, EUC-KR)
-      # raise ValueError, and eg ISO-8859-1 garbles the text so it
-      # never matches feedparser's.
-      xml = re.sub(
-        r'\A(\ufeff?<\?xml[^?>]*?)\s+encoding\s*=\s*(["\'])[^"\']*\2',
-        r'\1', rss, count=1)
-      data = xml.encode('utf-8')
-    else:
-      data = rss
+    data = rss.encode('utf-8') if isinstance(rss, str) else rss
     try:
       root = ElementTree.fromstring(data)
     except (ElementTree.ParseError, ValueError, LookupError):
