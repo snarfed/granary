@@ -440,7 +440,7 @@ The original post]]></description>
   </item>
 </channel>
 </rss>
-""")[0]['object'], msg=encoding)
+""")[0]['object'])
       self.assert_equals({
           'objectType': 'article',
           'displayName': title,
@@ -455,7 +455,7 @@ The original post]]></description>
   </item>
 </channel>
 </rss>
-""")[0]['object'], msg=encoding)
+""")[0]['object'])
 
   def test_to_as1_title_prefix_note(self):
     # A title that's an exact prefix of the content is a note even
@@ -476,7 +476,7 @@ The original post]]></description>
   </item>
 </channel>
 </rss>
-""")[0]['object'], msg=encoded)
+""")[0]['object'])
 
   def test_to_as1_title_whitespace_and_lt_note(self):
     # Plain text posts whose title contains double spaces, a newline
