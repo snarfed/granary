@@ -517,6 +517,7 @@ class As1Test(testutil.TestCase):
 
     # permashortcitations
     check({'content': 'x (not.at end) y (at.the end)'}, ['http://at.the/end'])
+    check({'content': 'x ((foo.com/1)'}, ['http://foo.com/1'])
 
     # merge with existing tags
     obj.update({

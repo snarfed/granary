@@ -100,7 +100,7 @@ SNIPPET_PHRASES = {
 }
 
 # used in original_post_discovery
-_PERMASHORTCITATION_RE = re.compile(r'\(([^:\s)]+\.[^\s)]{2,})[ /]([^\s)]+)\)$')
+_PERMASHORTCITATION_RE = re.compile(r'\(([^:\s()/]+\.[^\s()/.]{2,})[ /]([^\s()]+)\)$')
 
 HASHTAG_RE = re.compile(r'(^|\s)[#＃](\w+)\b', re.UNICODE)
 

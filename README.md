@@ -347,6 +347,7 @@ _Non-breaking changes:_
   * `expand_tags`: bug fix, detect plain text @-mentions that are separated from a previous @-mention by a single whitespace or punctuation character.
   * `expand_tags`: escape mention tags' usernames in regular expressions. Fixes [GHSA-55vm-62cp-4rvx](https://github.com/snarfed/granary/security/advisories/GHSA-55vm-62cp-4rvx).
   * `original_post_discovery`: match `Content-Type` case-insensitively.
+  * `original_post_discovery`: optimize permashortcitation regular expression to run in linear time. Fixes [GHSA-j4v9-4gff-fv5m](https://github.com/snarfed/granary/security/advisories/GHSA-j4v9-4gff-fv5m).
 * `as2`:
   * `from_as1`:
     * Convert `rsvp-interested` to `TentativeAccept`. Previously it had no `type`.
