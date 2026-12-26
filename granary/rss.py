@@ -18,6 +18,7 @@ from datetime import datetime, time, timezone
 import logging
 from itertools import zip_longest
 import mimetypes
+import re
 from xml.etree import ElementTree
 
 import dateutil.parser
@@ -255,10 +256,22 @@ def to_as1(rss):
   entries = parsed.get('entries', [])
   content_encoded = [None] * len(entries)
   if isinstance(rss, (str, bytes)):
+    if isinstance(rss, str):
+      # Already decoded (both real callers pass str), so the declared
+      # encoding no longer applies. Strip it before re-encoding as
+      # UTF-8, otherwise ElementTree reinterprets the bytes in the
+      # declared encoding: multi-byte ones (GB2312, Shift_JIS, EUC-KR)
+      # raise ValueError, and eg ISO-8859-1 garbles the text so it
+      # never matches feedparser's.
+      xml = re.sub(
+        r'\A(\ufeff?<\?xml[^?>]*?)\s+encoding\s*=\s*(["\'])[^"\']*\2',
+        r'\1', rss, count=1)
+      data = xml.encode('utf-8')
+    else:
+      data = rss
     try:
-      root = ElementTree.fromstring(
-        rss.encode('utf-8') if isinstance(rss, str) else rss)
-    except ElementTree.ParseError:
+      root = ElementTree.fromstring(data)
+    except (ElementTree.ParseError, ValueError, LookupError):
       root = None
     if root is not None:
       items = [elem for elem in root.iter()
@@ -328,16 +341,40 @@ def to_as1(rss):
                  or entry.get('description'))
     title = entry.get('title')
     if content and title:
-      # content is often HTML; compare the title against its plain
-      # text. A truncated (ellipsized) title that's a prefix of the
-      # content, or a title that is the whole content, means this is
-      # a note. But an article whose HTML body starts with its title
-      # as a heading, eg <h1>My title</h1><p>..., keeps its title.
-      plain = plain_text(content)
-      truncated = title.endswith(('…', '...'))
-      if plain.startswith(title.removesuffix('…').removesuffix('...')) and (
-          truncated or plain == title
-          or not content.lstrip().startswith('<')):
+      # A title (truncated with an ellipsis, or exact) that's a prefix
+      # of the content means this is a note, not an article. Compare
+      # whitespace-normalized text on both sides: titles can contain
+      # double spaces or newlines, and HTML content can have paragraph
+      # or line breaks inside the title's span. Plain text content is
+      # compared as-is so a '<' in the title still matches; HTML
+      # content is compared by its plain text. The one exception is an
+      # article whose HTML body starts with its title as a heading,
+      # eg <h1>My title</h1><p>..., which keeps its title.
+      def normalize(text):
+        return ' '.join(text.split())
+
+      title_text = normalize(title.removesuffix('…').removesuffix('...'))
+      starts_with_heading = False
+      if content.lstrip().startswith('<'):
+        soup = util.parse_html(content)
+        for tag in soup(['script', 'style']):
+          tag.decompose()
+        plain = normalize(soup.get_text())
+        elem = soup.find(True)
+        while elem is not None and elem.name in (
+            'html', 'body', 'main', 'article', 'section', 'div'):
+          elem = elem.find(True, recursive=False)
+        if elem is not None and elem.name in (
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
+          before = ''.join(
+            s for s in elem.previous_elements if isinstance(s, str))
+          starts_with_heading = (
+            normalize(elem.get_text()) == title_text
+            and not before.strip() and plain != title_text)
+      else:
+        plain = normalize(content)
+      if title_text and plain.startswith(title_text) \
+          and not starts_with_heading:
         title = None
       else:
         object_type = 'article'
