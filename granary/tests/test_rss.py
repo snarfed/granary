@@ -252,6 +252,85 @@ The original post]]></description>
 </rss>
 """)[0]['object'])
 
+  def test_to_as1_content_encoded_sanitized_by_feedparser(self):
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': 'my title',
+        'content': '<p>full <a>body</a></p>',
+      }, rss.to_as1(
+"""\
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>my title</title>
+    <description>short excerpt</description>
+    <content:encoded><![CDATA[<p>full <script>alert(1)</script><a onclick="x()">body</a></p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_content_encoded_title_prefix(self):
+    self.assert_equals({
+        'objectType': 'note',
+        'content': '<p>lorem ipsum foo</p>',
+      }, rss.to_as1("""\
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>lorem ips…</title>
+    <description>lorem ipsum foo</description>
+    <content:encoded><![CDATA[<p>lorem ipsum foo</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_empty_content_encoded_html_alt_text(self):
+    """feedparser puts both of these into entry.content as text/html."""
+    self.assert_equals({
+        'objectType': 'note',
+        'content': 'foo bar',
+        'image': [{
+          'url': 'http://pic',
+          'displayName': '<b>alt</b> text',
+        }],
+      }, rss.to_as1(
+"""\
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <item>
+    <description>foo bar</description>
+    <media:content url="http://pic">
+      <media:description type="html"><![CDATA[<b>alt</b> text]]></media:description>
+    </media:content>
+    <content:encoded><![CDATA[<p>&nbsp;</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
+  def test_to_as1_non_utf8_str(self):
+    self.assert_equals({
+        'objectType': 'article',
+        'displayName': '标题',
+        'content': '<p>全文</p>',
+      }, rss.to_as1(
+"""\
+<?xml version="1.0" encoding="GB2312"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <item>
+    <title>标题</title>
+    <description>摘要</description>
+    <content:encoded><![CDATA[<p>全文</p>]]></content:encoded>
+  </item>
+</channel>
+</rss>
+""")[0]['object'])
+
   def test_title_html(self):
     got = rss.from_as1([{
         'objectType': 'article',

@@ -402,6 +402,10 @@ _Non-breaking changes:_
     * Convert bare image, video, and audio URLs in note content without `imeta` tags to `image`s and `attachments`, and remove them from `content`.
   * Add new `web_url_to_uri` function that converts web client URLs like `https://njump.me/alice@example.com` to `nostr:` URIs.
   * `id_for`: always serialize events as compact JSON, as [NIP-01](https://nips.nostr.com/1) requires. Previously, event ids depended on the installed JSON module's default separator characters.
+* `rss`:
+  * `to_as1`:
+    * Prefer `<content:encoded>`, which usually has the full post, over `<description>`, which is often just an excerpt.
+    * Bug fix, ignore the XML declaration's `encoding`, since the input is already decoded. Previously, this garbled non-ASCII text in feeds that declared encodings like GB2312 and Shift_JIS.
 * `source`:
   * Add new `Source.upload_file` method that uploads a media file's contents, implemented in `Bluesky`, `Mastodon`, `Micropub`, and `Pixelfed`.
   * `Source.create`, `Source.update`: accept and ignore extra kwargs, like subclasses do.

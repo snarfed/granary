@@ -18,6 +18,8 @@ from datetime import datetime, time, timezone
 import logging
 from itertools import zip_longest
 import mimetypes
+import re
+from xml.etree import ElementTree
 
 import dateutil.parser
 from feedgen.feed import FeedGenerator
@@ -32,6 +34,8 @@ logger = logging.getLogger(__name__)
 
 CONTENT_TYPE = 'application/rss+xml; charset=utf-8'
 CONTENT_TYPE_RDF = 'application/rdf+xml'
+CONTENT_ENCODED = '{http://purl.org/rss/1.0/modules/content/}encoded'
+XML_ENCODING_RE = re.compile(r'''^(\ufeff?<\?xml[^>]*?\s)encoding\s*=\s*(["'])[^"'>]*\2''')
 
 
 def from_as1(activities, actor=None, title=None, feed_url=None,
@@ -211,6 +215,8 @@ def to_as1(rss):
   Returns:
     list of dict: ActivityStreams activity
   """
+  # rss is already decoded, so its declared encoding no longer applies
+  rss = XML_ENCODING_RE.sub(r'\1', rss)
   parsed = feedparser.parse(rss)
   activities = []
 
@@ -233,6 +239,21 @@ def to_as1(rss):
 
   def as_int(val):
     return int(val) if util.is_int(val) else val
+
+  def plain_text(html):
+    soup = util.parse_html(html)
+    for tag in soup(['script', 'style']):
+      tag.decompose()
+    return ' '.join(soup.get_text().split())
+
+  # feedparser merges <content:encoded>, <media:description>, etc into
+  # entry.content, so use the raw XML to tell which ones are <content:encoded>
+  try:
+    root = ElementTree.fromstring(rss)
+    bodies = {plain_text(''.join(e.itertext())) for e in root.iter(CONTENT_ENCODED)}
+  except ElementTree.ParseError:
+    bodies = set()
+  bodies.discard('')
 
   for entry in parsed.get('entries', []):
     id = entry.get('id')
@@ -270,12 +291,20 @@ def to_as1(rss):
       author = actor
 
     object_type = 'note'
-    content = (entry.get('summary')
+    summary = (entry.get('summary')
                or entry.get('content', [{}])[0].get('value')
                or entry.get('description'))
+
+    content = summary
+    # prefer content:encoded if we found one above
+    for c in entry.get('content', []):
+      if plain_text(c.get('value') or '') in bodies:
+        content = c['value']
+        break
+
     title = entry.get('title')
     if content and title:
-      if content.startswith(title.removesuffix('…').removesuffix('...')):
+      if (summary or content).startswith(title.removesuffix('…').removesuffix('...')):
         title = None
       else:
         object_type = 'article'
