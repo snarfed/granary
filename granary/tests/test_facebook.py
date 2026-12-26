@@ -3547,6 +3547,11 @@ cc Sam G, Michael M<br />""", preview.description)
     del expected['summary']
     self.assert_equals(expected, self.fb.scraped_to_as1_actor(str(soup)))
 
+  def test_scraped_to_as1_actor_name_escapes_regex(self):
+    html = MBASIC_HTML_ABOUT.replace('Ryan Barrett', 'Alice :(')
+    self.assert_equals({**MBASIC_ABOUT_ACTOR, 'displayName': 'Alice :('},
+                       self.fb.scraped_to_as1_actor(html))
+
   def test_scraped_to_as1_actor_bad(self):
     """mbasic.facebook.com HTML profile about page.
 

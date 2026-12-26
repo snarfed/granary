@@ -2215,7 +2215,7 @@ class Facebook(source.Source):
 
     # profile picture
     if name:
-      img = soup.find('img', alt=re.compile(f'^{name},.*'))
+      img = soup.find('img', alt=re.compile(f'^{re.escape(name)},.*'))
       if img:
         actor['image'] = {'url': img['src']}
 

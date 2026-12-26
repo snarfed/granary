@@ -338,12 +338,14 @@ _Non-breaking changes:_
 
 * `create` and `preview_create` in all sources: HTML-escape remote and user-provided values in `CreationResult.error_html`.
 * `Facebook`, `Mastodon`, `Twitter`: `preview_create`: HTML-escape post text in previews.
+* `Facebook.scraped_to_as1_actor`: bug fix, handle names with regular expression special characters, eg parentheses.
 * `as1`:
   * Add new `merge_urls` function that merges new URLs into a list of `url`/`urls` values, replacing matching URLs and appending new ones.
   * Add new `get_rel_links` function that returns an object's `url`/`urls` links with `rel`s, eg [FEP-fffd](https://codeberg.org/fediverse/fep/src/branch/main/fep/fffd/fep-fffd.md) proxy links ([bridgy-fed#800](https://github.com/snarfed/bridgy-fed/issues/800)).
   * Add new `get_owners` function that returns all of an object's authors and actors, in order of preference. `get_owner` now returns its first element.
   * `snippet`: add `event` support.
   * `expand_tags`: bug fix, detect plain text @-mentions that are separated from a previous @-mention by a single whitespace or punctuation character.
+  * `expand_tags`: escape mention tags' usernames in regular expressions. Fixes [GHSA-55vm-62cp-4rvx](https://github.com/snarfed/granary/security/advisories/GHSA-55vm-62cp-4rvx).
   * `original_post_discovery`: match `Content-Type` case-insensitively.
 * `as2`:
   * `from_as1`:

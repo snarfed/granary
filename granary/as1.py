@@ -1066,7 +1066,7 @@ def expand_tags(obj):
     if not match and type == 'mention' and '@' in name:
       # try without @[server] suffix
       username = name.split('@')[0]
-      match = re.search(fr'(^|\s)(@{username})\b', content)
+      match = re.search(fr'(^|\s)(@{re.escape(username)})\b', content)
 
     if match:
       start = match.start(2)

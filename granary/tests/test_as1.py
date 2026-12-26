@@ -1633,6 +1633,43 @@ class As1Test(testutil.TestCase):
       }],
     }, obj)
 
+  def test_expand_tags_mention_webfinger_address_invalid_regex(self):
+    obj = {
+      'objectType': 'note',
+      'content': 'foo bar',
+      'tags': [{
+        'objectType': 'mention',
+        'displayName': '[bar@in.st',
+      }],
+    }
+    expected = copy.deepcopy(obj)
+    as1.expand_tags(obj)
+    self.assertEqual(expected, obj)
+
+  def test_expand_tags_mention_webfinger_address_escapes_regex(self):
+    obj = {
+      'objectType': 'note',
+      'content': 'foo @aab baz',
+      'tags': [{
+        'objectType': 'mention',
+        'displayName': '(a+)+b@in.st',
+      }],
+    }
+    as1.expand_tags(obj)
+    self.assertEqual({
+      'objectType': 'note',
+      'content': 'foo @aab baz',
+      'tags': [{
+        'objectType': 'mention',
+        'displayName': '(a+)+b@in.st',
+      }, {
+        'objectType': 'mention',
+        'displayName': '@aab',
+        'startIndex': 4,
+        'length': 4,
+      }],
+    }, obj)
+
   def test_expand_tags_hashtag_with_hash_prefix(self):
     obj = {
       'objectType': 'note',
