@@ -373,6 +373,19 @@ class AtomTest(testutil.TestCase):
       self.assertEqual(expected, got[0]['object']['objectType'],
                        (title, object_type))
 
+  def test_to_as1_georss_point_extra_whitespace(self):
+    # GeoRSS Simple allows any whitespace between lat and long
+    for point in '37.3  -122.5', '37.3\n    -122.5', '37.3\t-122.5':
+      got = atom.to_as1(f"""\
+<entry xmlns="http://www.w3.org/2005/Atom"
+       xmlns:georss="http://www.georss.org/georss">
+  <georss:point>{point}</georss:point>
+</entry>
+""")
+      location = got[0]['object']['location']
+      self.assertEqual(37.3, location['latitude'], repr(point))
+      self.assertEqual(-122.5, location['longitude'], repr(point))
+
   def test_atom_to_object_uri(self):
     self.assert_equals({
       'objectType': 'note',
