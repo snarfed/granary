@@ -456,6 +456,8 @@ class Mastodon(source.Source):
       statuses = self._get(API_ACCOUNT_STATUSES % user_id, params=params)
 
     activities = []
+    activities_by_id = {}
+    threads = []  # for as1.merge_thread_replies
 
     if cache is None:
       # for convenience, throwaway object just for this method
@@ -472,14 +474,16 @@ class Mastodon(source.Source):
       if not id:
         continue
 
+      activities_by_id[activity['id']] = activity
       obj = activity['object']
       count = status.get('replies_count')
       if fetch_replies and count and count != cache.get('AMRE ' + id):
         context = self._get(API_CONTEXT % id)
-        obj['replies'] = {
-          'items': [self.status_to_as1_activity(reply)
-                    for reply in context.get('descendants', [])]
-        }
+        ancestors, replies = [
+          [self.status_to_as1_activity(s) for s in context.get(field, [])]
+          for field in ('ancestors', 'descendants')]
+        obj['replies'] = {'items': replies}
+        threads.append((ancestors, [self.status_to_as1_activity(status)] + replies))
         cache['AMRE ' + id] = count
 
       tags = obj.setdefault('tags', [])
@@ -494,6 +498,10 @@ class Mastodon(source.Source):
         sharers = self._get(API_REBLOGGED_BY % id)
         tags.extend(self._make_share(status, s) for s in sharers)
         cache['AMRB ' + id] = count
+
+    # replies_count only includes direct replies, so when a reply gets a new
+    # reply, the posts above it in the thread look unchanged. add it to them here.
+    as1.merge_thread_replies(activities_by_id, threads)
 
     if fetch_mentions:
       # https://docs.joinmastodon.org/methods/notifications/

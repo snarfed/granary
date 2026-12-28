@@ -3381,6 +3381,23 @@ class Bluesky(Source):
       cache = {}
 
     activities = []
+    activities_by_id = {}
+    threads = []  # for as1.merge_thread_replies
+
+    def posts_to_as1(posts):
+      ret = []
+      for p in posts:
+        try:
+          post = to_as1(p)
+        except ValueError as e:
+          logger.warning(f'skipping a post: {e}')
+          continue
+
+        if post:
+          post['id'] = self.tag_uri(post['id'])
+          ret.append(post)
+
+      return ret
 
     for post in posts:
       reason = post.get('reason')
@@ -3402,39 +3419,34 @@ class Bluesky(Source):
         continue
       bs_post = post.get('post')
       if bs_post and id:
+        activities_by_id[self.tag_uri(bs_post['uri'])] = activity
+
         # Likes
         like_count = bs_post.get('likeCount')
         if fetch_likes and like_count and like_count != cache.get('ABL ' + id):
-          likers = self.client.app.bsky.feed.getLikes({}, uri=bs_post.get('uri'))
+          likers = self.client.app.bsky.feed.getLikes({}, uri=bs_post['uri'])
           tags.extend(self._make_like(bs_post, l.get('actor')) for l in likers.get('likes'))
           cache['ABL ' + id] = like_count
 
         # Reposts
         repost_count = bs_post.get('repostCount')
         if fetch_shares and repost_count and repost_count != cache.get('ABRP ' + id):
-          reposters = self.client.app.bsky.feed.getRepostedBy({}, uri=bs_post.get('uri'))
+          reposters = self.client.app.bsky.feed.getRepostedBy({}, uri=bs_post['uri'])
           tags.extend(self._make_share(bs_post, r) for r in reposters.get('repostedBy'))
           cache['ABRP ' + id] = repost_count
 
         # Replies
         reply_count = bs_post.get('replyCount')
         if fetch_replies and reply_count and reply_count != cache.get('ABR ' + id):
-          replies = []
-          for r in self._get_replies(bs_post.get('uri')):
-            try:
-              reply = to_as1(r)
-            except ValueError as e:
-              logger.warning(f'skipping a reply: {e}')
-              continue
-            if reply:
-              replies.append(reply)
-
-          for r in replies:
-            r['id'] = self.tag_uri(r['id'])
-          obj['replies'] = {
-            'items': replies,
-          }
+          ancestors, thread, replies = self._get_thread(bs_post['uri'])
+          replies = posts_to_as1(replies)
+          obj['replies'] = {'items': replies}
+          threads.append((posts_to_as1(ancestors), posts_to_as1([thread]) + replies))
           cache['ABR ' + id] = reply_count
+
+    # replyCount only includes direct replies, so when a reply gets a new reply,
+    # the posts above it in the thread look unchanged. add it to them here.
+    as1.merge_thread_replies(activities_by_id, threads)
 
     resp = self.make_activities_base_response(as1.trim_nulls(activities))
     return resp
@@ -3536,25 +3548,36 @@ class Bluesky(Source):
       'author': author,
     }
 
-  def _get_replies(self, uri):
-    """
-    Gets the replies to a specific post and returns them
-    in ascending order of creation. Does not include the original post.
+  # TODO: limit total replies? getPostThread's default depth is 6, but it may not
+  # limit breadth. hellthread, anyone?
+  def _get_thread(self, uri):
+    """Fetches a specific post and the posts above and below it in its thread.
+
+    Ancestors stop at the first post that's deleted, blocked, or otherwise
+    unavailable.
 
     Args:
       uri: string, post uri
 
-    Returns: list, Bluesky app.bsky.feed.defs#threadViewPost
+    Returns:
+      (list, dict, list) tuple: (ancestors, post, replies), all Bluesky
+        ``app.bsky.feed.defs#threadViewPost``. Ancestors start at the top of the
+        thread. Replies are in ascending order of creation. Neither includes the
+        post itself.
     """
-    ret = []
     resp = self.client.app.bsky.feed.getPostThread({}, uri=uri)
-    thread = resp.get('thread')
-    if thread:
-      ret = self._recurse_replies(thread)
-    return sorted(ret, key = lambda thread:
-                    thread.get('post', {}).get('record', {}).get('createdAt') or '')
+    thread = resp.get('thread') or {}
 
-  # TODO this ought to take a depth limit. hellthread, anyone?
+    ancestors = []
+    parent = thread.get('parent')
+    while parent and parent.get('post'):
+      ancestors.insert(0, parent)
+      parent = parent.get('parent')
+
+    replies = sorted(self._recurse_replies(thread), key=lambda reply:
+                     reply.get('post', {}).get('record', {}).get('createdAt') or '')
+    return ancestors, thread, replies
+
   def _recurse_replies(self, thread):
     """
     Recurses through a Bluesky app.bsky.feed.defs#threadViewPost

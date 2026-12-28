@@ -422,6 +422,49 @@ class MastodonTest(testutil.TestCase):
     self.assert_get(API_TIMELINE)
     self.assert_get(API_CONTEXT % STATUS['id'])
 
+  def test_get_activities_fetch_replies_merges_into_cached_ancestors(self):
+    """replies_count only includes direct replies, not replies to replies.
+
+    https://github.com/snarfed/bridgy/issues/1694
+    https://github.com/snarfed/bridgy/issues/2013
+    """
+    def status(id, reply_to, **kwargs):
+      return {
+        **STATUS,
+        'id': id,
+        'uri': f'http://foo.com/users/snarfed/statuses/{id}',
+        'in_reply_to_id': reply_to,
+        **kwargs,
+      }
+
+    root = STATUS_WITH_COUNTS
+    reply = status('200', root['id'], account=ACCOUNT_REMOTE)
+    own_reply = status('201', '200', replies_count=1)
+    nested = status('202', '201', account=ACCOUNT_REMOTE)
+
+    self.mock_get.side_effect = [
+      requests_response([own_reply, root]),
+      requests_response({
+        'ancestors': [root, reply],
+        'descendants': [nested],
+      }),
+    ]
+
+    to_as1 = self.mastodon.status_to_as1_activity
+    expected_own_reply = to_as1(own_reply)
+    expected_own_reply['object']['replies'] = {'items': [to_as1(nested)]}
+    expected_root = to_as1(root)
+    expected_root['object']['replies'] = {
+      'items': [to_as1(reply), to_as1(own_reply), to_as1(nested)],
+    }
+
+    cache = {'AMRE 123': 1}
+    self.assert_equals(
+      [expected_own_reply, expected_root],
+      self.mastodon.get_activities(fetch_replies=True, cache=cache))
+    self.assert_equals({'AMRE 123': 1, 'AMRE 201': 1}, cache)
+    self.assertEqual(2, self.mock_get.call_count)
+
   def test_get_activities_fetch_likes(self):
     self.mock_get.side_effect = [
       requests_response([STATUS_WITH_COUNTS]),

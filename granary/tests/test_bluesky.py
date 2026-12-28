@@ -7772,6 +7772,78 @@ class BlueskyTest(testutil.TestCase):
     self.assert_equals(1, cache.get('ABR at://did:al:ice/app.bsky.feed.post/tid'))
 
   @patch.object(util.session, 'get')
+  def test_get_activities_with_replies_merges_into_cached_ancestors(self, mock_get):
+    """replyCount only includes direct replies, not replies to replies.
+
+    https://github.com/snarfed/bridgy/issues/1694
+    """
+    self.bs.client._validate = False
+
+    root = POST_FEED_VIEW_WITH_REPLIES_BSKY['post']
+    reply = REPLY_POST_VIEW_BSKY
+    own_reply = {
+      **REPLY_POST_VIEW_BSKY,
+      'uri': 'at://did:al:ice/app.bsky.feed.post/tid3',
+      'replyCount': 1,
+    }
+    nested = {
+      **REPLY_POST_VIEW_BSKY,
+      'uri': 'at://did:dy:d/app.bsky.feed.post/tid4',
+    }
+
+    mock_get.side_effect = [
+      requests_response({
+        'cursor': 'timestamp::cid',
+        # the real API doesn't include $type in feed items
+        'feed': [{'post': own_reply}, {'post': root}],
+      }),
+      requests_response({
+        'thread': {
+          '$type': 'app.bsky.feed.defs#threadViewPost',
+          'post': own_reply,
+          'parent': {
+            '$type': 'app.bsky.feed.defs#threadViewPost',
+            'post': reply,
+            'parent': {
+              '$type': 'app.bsky.feed.defs#threadViewPost',
+              'post': root,
+            },
+          },
+          'replies': [{
+            '$type': 'app.bsky.feed.defs#threadViewPost',
+            'post': nested,
+          }],
+        },
+      }),
+    ]
+
+    cache = {'ABR at://did:al:ice/app.bsky.feed.post/tid': 1}
+    got_own_reply, got_root = self.bs.get_activities(fetch_replies=True, cache=cache)
+
+    nested_as = {
+      **THREAD_REPLY_AS,
+      'id': 'tag:bsky.app:at://did:dy:d/app.bsky.feed.post/tid4',
+      'url': 'https://bsky.app/profile/did:dy:d/post/tid4',
+    }
+    self.assert_equals({'items': [nested_as]}, got_own_reply['object']['replies'])
+
+    expected_root = copy.deepcopy(THREAD_AS)
+    expected_root['object']['replies'] = {
+      'items': [{
+        **THREAD_REPLY_AS,
+        'id': 'tag:bsky.app:at://did:al:ice/app.bsky.feed.post/tid3',
+        'url': 'https://bsky.app/profile/did:al:ice/post/tid3',
+      }, THREAD_REPLY_AS, nested_as],
+    }
+    self.assert_equals(expected_root, got_root)
+
+    self.assert_equals({
+      'ABR at://did:al:ice/app.bsky.feed.post/tid': 1,
+      'ABR at://did:al:ice/app.bsky.feed.post/tid3': 1,
+    }, cache)
+    self.assertEqual(2, mock_get.call_count)
+
+  @patch.object(util.session, 'get')
   def test_get_activities_replies_starter_pack_view_basic(self, mock_get):
     self.bs.client._validate = False
     mock_get.side_effect = [

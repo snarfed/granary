@@ -776,6 +776,58 @@ class As1Test(testutil.TestCase):
         self.assertEqual(expected, as1.merge_urls(urls, new))
         self.assertEqual(orig_urls, urls)
 
+  def test_merge_thread_replies(self):
+    # a <= b <= c <= d. a and c are in activities_by_id
+    a = {'id': 'a', 'object': {'id': 'a'}}
+    c = {'id': 'c', 'object': {'id': 'c', 'replies': {'items': [{'id': 'd'}]}}}
+
+    as1.merge_thread_replies({'a': a, 'c': c}, [
+      ([{'id': 'a'}, {'id': 'b'}], [{'id': 'c'}, {'id': 'd'}]),
+    ])
+
+    self.assertEqual({
+      'id': 'a',
+      'object': {
+        'id': 'a',
+        'replies': {'items': [{'id': 'b'}, {'id': 'c'}, {'id': 'd'}]},
+      },
+    }, a)
+    self.assertEqual({
+      'id': 'c',
+      'object': {'id': 'c', 'replies': {'items': [{'id': 'd'}]}},
+    }, c)
+
+  def test_merge_thread_replies_existing_replies_multiple_threads(self):
+    # b and c are both replies to a
+    a = {
+      'id': 'a',
+      'object': {
+        'replies': {'items': [{'id': 'b', 'content': 'old'}, {'id': 'x'}]},
+      },
+    }
+
+    as1.merge_thread_replies({'a': a}, [
+      ([{'id': 'a'}], [{'id': 'b', 'content': 'new'}, {'id': 'd'}]),
+      ([{'id': 'a'}], [{'id': 'c'}, {'id': 'e'}]),
+      ([{'id': 'other'}], [{'id': 'f'}]),
+      ([], [{'id': 'g'}]),
+    ])
+
+    self.assertEqual({
+      'id': 'a',
+      'object': {
+        'replies': {
+          'items': [
+            {'id': 'b', 'content': 'new'},
+            {'id': 'c'},
+            {'id': 'd'},
+            {'id': 'e'},
+            {'id': 'x'},
+          ],
+        },
+      },
+    }, a)
+
   def test_get_ids(self):
     for expected, obj in (
         ([], {}),

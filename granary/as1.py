@@ -332,6 +332,49 @@ def merge_by_id(obj, field, new):
   obj[field] = sorted(merged.values(), key=itemgetter('id'))
 
 
+def merge_thread_replies(activities_by_id, threads):
+  """Adds nested replies to the posts above them in their threads, in place.
+
+  Silos' reply counts often only include *direct* replies. If we only fetch a
+  post's thread when its reply count changes, we miss new replies further down.
+  For example, in this thread, when C is new, only B's reply count changes, so we
+  only fetch B's thread::
+
+      A
+      └── B
+          └── C
+
+  B's thread also includes the posts above it, though, so we can use it to add B
+  and C to A's replies without fetching A's thread too.
+
+  For each thread, this finds the ancestors that are in ``activities_by_id``, and
+  merges every post after them in the thread into their objects' ``replies``. That
+  includes the ancestors below them, the fetched post itself, and its replies.
+  Existing replies are preserved, except that posts in ``threads`` replace existing
+  replies with the same id. The resulting replies are sorted by id.
+
+  Only follows the direct line from each fetched post up to the top of its thread.
+  Replies in other branches aren't included unless they're in ``threads`` too.
+
+  The merged replies are *not* copied, so the same dict may end up in multiple
+  activities' replies.
+
+  Args:
+    activities_by_id (dict): maps string id to AS1 activity to merge replies into.
+      Ids must be in the same format as the ids in ``threads``. Each activity's
+      ``object`` is modified in place.
+    threads (sequence of (list of dict, list of dict) tuples): one for each fetched
+      post, ``(ancestors, rest)``. ``ancestors`` is the AS1 posts above the fetched
+      post, starting at the top of the thread. ``rest`` is the fetched post and all
+      of the replies below it, flattened. All posts must have ids.
+  """
+  for ancestors, rest in threads:
+    for i, ancestor in enumerate(ancestors):
+      if activity := activities_by_id.get(ancestor['id']):
+        replies = activity['object'].setdefault('replies', {})
+        merge_by_id(replies, 'items', ancestors[i + 1:] + rest)
+
+
 def merge_urls(urls, new):
   """Merges new URLs into a list of AS1 ``url``/``urls`` values.
 
