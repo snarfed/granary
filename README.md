@@ -320,6 +320,8 @@ _Non-breaking changes:_
 
 * `as1`:
   * Add new `merge_thread_replies` function.
+* `bluesky`:
+  * `to_as1`: add `author` to `site.standard.publication`s.
 * `Bluesky`, `Mastodon`:
   * `get_activities_response`: when a reply has new replies, also add them to the posts above it in the thread that are in the same response. ([bridgy#1694](https://github.com/snarfed/bridgy/issues/1694), [bridgy#2013](https://github.com/snarfed/bridgy/issues/2013))
 

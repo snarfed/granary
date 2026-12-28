@@ -7455,6 +7455,7 @@ class BlueskyTest(testutil.TestCase):
   def test_to_as1_publication(self):
     self.assert_equals({
       'objectType': 'person',
+      'author': 'did:plc:foo',
       'url': 'https://example.com',
       'displayName': 'My Blog',
       'summary': 'A blog about things',
@@ -7463,7 +7464,7 @@ class BlueskyTest(testutil.TestCase):
       'url': 'https://example.com',
       'name': 'My Blog',
       'description': 'A blog about things',
-    }))
+    }, repo_did='did:plc:foo'))
 
   @patch.object(util.session, 'get', return_value=requests_response({
     'uri': 'at://did:plc:foo/app.bsky.feed.post/abc123',

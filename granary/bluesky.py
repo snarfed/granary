@@ -2714,6 +2714,7 @@ def to_as1(obj, type=None, uri=None, repo_did=None, repo_handle=None,
     ret = {
       # should this be organization or service or group instead?
       'objectType': 'person',
+      'author': repo_did,
       'url': obj.get('url'),
       'displayName': obj.get('name'),
       'summary': obj.get('description'),
