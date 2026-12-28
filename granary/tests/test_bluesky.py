@@ -161,6 +161,9 @@ POST_AUTHOR_PROFILE_AS['actor'].update({
   'url': 'https://bsky.app/profile/alice.com',
   'urls': ['https://bsky.app/profile/alice.com', 'https://alice.com/'],
 })
+POST_AUTHOR_PROFILE_TAG_ID_AS = copy.deepcopy(POST_AUTHOR_PROFILE_AS)
+POST_AUTHOR_PROFILE_TAG_ID_AS['id'] = POST_AUTHOR_PROFILE_TAG_ID_AS['object']['id'] = \
+  'tag:bsky.app:at://did:al:ice/app.bsky.feed.post/tid'
 POST_AUTHOR_BSKY = copy.deepcopy(POST_VIEW_BSKY)
 POST_AUTHOR_BSKY['author'] = {
   **ACTOR_PROFILE_VIEW_BSKY,
@@ -541,6 +544,7 @@ REPOST_AS = {
   'object': POST_AUTHOR_PROFILE_AS['object'],
 }
 REPOST_PROFILE_AS = copy.deepcopy(REPOST_AS)
+REPOST_PROFILE_AS['object']['id'] = 'tag:bsky.app:at://did:al:ice/app.bsky.feed.post/tid'
 REPOST_PROFILE_AS['actor'].update({
   'username': 'bob.com',
     'url': 'https://bsky.app/profile/bob.com',
@@ -589,6 +593,8 @@ THREAD_REPLY2_AS['inReplyTo'] = [{
   'url': 'https://bsky.app/profile/did:al:ice/post/tid'
 }]
 THREAD_AS = copy.deepcopy(POST_AS)
+THREAD_AS['id'] = THREAD_AS['object']['id'] = \
+  'tag:bsky.app:at://did:al:ice/app.bsky.feed.post/tid'
 THREAD_AS['object']['replies'] = {'items': [THREAD_REPLY_AS, THREAD_REPLY2_AS]}
 THREAD_AS['object']['author'] = {
   **ACTOR_AS,
@@ -664,7 +670,7 @@ GET_LIKES_LIKE_BSKY = {
   'actor': ACTOR_PROFILE_VIEW_BSKY,
 }
 
-POST_AUTHOR_PROFILE_WITH_LIKES_AS = copy.deepcopy(POST_AUTHOR_PROFILE_AS)
+POST_AUTHOR_PROFILE_WITH_LIKES_AS = copy.deepcopy(POST_AUTHOR_PROFILE_TAG_ID_AS)
 POST_AUTHOR_PROFILE_WITH_LIKES_AS['object']['tags'] = [{
   'author': copy.deepcopy(ACTOR_AS),
   'id': 'tag:bsky.app:at://did:al:ice/app.bsky.feed.post/tid_liked_by_did:web:alice.com',
@@ -680,7 +686,7 @@ POST_AUTHOR_PROFILE_WITH_LIKES_AS['object']['tags'][0]['author'].update({
   'urls': ['https://bsky.app/profile/alice.com', 'https://alice.com/'],
 })
 
-POST_AUTHOR_PROFILE_WITH_REPOSTS_AS = copy.deepcopy(POST_AUTHOR_PROFILE_AS)
+POST_AUTHOR_PROFILE_WITH_REPOSTS_AS = copy.deepcopy(POST_AUTHOR_PROFILE_TAG_ID_AS)
 POST_AUTHOR_PROFILE_WITH_REPOSTS_AS['object']['tags'] = [{
   'author': copy.deepcopy(ACTOR_AS),
   'id': 'tag:bsky.app:at://did:al:ice/app.bsky.feed.post/tid_reposted_by_did:web:alice.com',
@@ -7645,7 +7651,9 @@ class BlueskyTest(testutil.TestCase):
 
     expected_repost = copy.deepcopy(REPOST_AS)
     expected_repost['actor']['username'] = 'bob.com'
-    self.assert_equals([POST_AUTHOR_PROFILE_AS, expected_repost],
+    expected_repost['object']['id'] = \
+      'tag:bsky.app:at://did:al:ice/app.bsky.feed.post/tid'
+    self.assert_equals([POST_AUTHOR_PROFILE_TAG_ID_AS, expected_repost],
                        self.bs.get_activities(group_id=FRIENDS))
 
     self.assert_call(mock_get, 'app.bsky.feed.getTimeline')
@@ -7657,7 +7665,7 @@ class BlueskyTest(testutil.TestCase):
       'thread': THREAD_BSKY,
     })
 
-    self.assert_equals([POST_AUTHOR_PROFILE_AS],
+    self.assert_equals([POST_AUTHOR_PROFILE_TAG_ID_AS],
                        self.bs.get_activities(activity_id='at://i.d'))
     self.assert_call(mock_get, 'app.bsky.feed.getPostThread?uri=at%3A%2F%2Fi.d&depth=1')
 
@@ -7673,7 +7681,7 @@ class BlueskyTest(testutil.TestCase):
       'feed': [{'post': POST_AUTHOR_BSKY}],
     })
 
-    self.assert_equals([POST_AUTHOR_PROFILE_AS],
+    self.assert_equals([POST_AUTHOR_PROFILE_TAG_ID_AS],
                        self.bs.get_activities(group_id=SELF, user_id='alice.com'))
     self.assert_call(mock_get, 'app.bsky.feed.getAuthorFeed?actor=alice.com')
 
@@ -7747,7 +7755,7 @@ class BlueskyTest(testutil.TestCase):
     })
 
     self.assert_equals(
-      [POST_AUTHOR_PROFILE_AS, REPOST_PROFILE_AS],
+      [POST_AUTHOR_PROFILE_TAG_ID_AS, REPOST_PROFILE_AS],
       self.bs.get_activities(include_shares=True)
     )
 

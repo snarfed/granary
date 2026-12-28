@@ -3415,6 +3415,12 @@ class Bluesky(Source):
       id = obj.get('id')
       tags = obj.setdefault('tags', [])
 
+      # convert ids to tag: URIs
+      # (note that cache keys below use the original at:// URIs)
+      for o in activity, obj:
+        if o.get('id'):
+          o['id'] = self.tag_uri(o['id'])
+
       if is_repost:
         # If it's a repost we're not interested in responses to it.
         continue

@@ -315,6 +315,8 @@ Changelog
 _Breaking changes:_
 
 * Drop support for Python 3.9 and 3.10. Python 3.11 is now the minimum.
+* `Bluesky`:
+  * `get_activities_response`: convert activities' and their objects' `id`s from `at://` URIs to tag URIs, like we already do for replies, likes, and reposts. ([bridgy#1604](https://github.com/snarfed/bridgy/issues/1604))
 
 _Non-breaking changes:_
 
