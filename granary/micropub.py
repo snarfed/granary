@@ -2,10 +2,14 @@
 
 Micropub spec: https://micropub.spec.indieweb.org/
 """
+from datetime import timedelta
 import logging
 import mimetypes
+import threading
 
+from cachetools import cached, TTLCache
 from oauth_dropins import indieauth
+import requests
 from webutil import util
 
 from . import as1
@@ -18,6 +22,14 @@ SERVER_OWNED_PROPERTIES = ('url', 'uid', 'author')
 
 # media properties that update deletes if the new object doesn't have them
 MEDIA_PROPERTIES = ('photo', 'video', 'audio')
+
+# keep this short! if a server drops support for private posts, we'd publish them
+# publicly until its cached config expires
+CONFIG_CACHE_TIME = timedelta(minutes=10)
+CONFIG_CACHE_SIZE = 1000
+
+# HTTP status codes that mean a server doesn't support the config query
+CONFIG_UNSUPPORTED_CODES = (400, 404, 405, 501)
 
 logger = logging.getLogger(__name__)
 
@@ -81,11 +93,45 @@ class Micropub(Source):
 
     return resp
 
+  @cached(TTLCache(CONFIG_CACHE_SIZE, CONFIG_CACHE_TIME.total_seconds()),
+          key=lambda self: (self.endpoint, self.access_token),
+          lock=threading.Lock())
+  def config(self):
+    """Fetches this endpoint's configuration. Cached for :const:`CONFIG_CACHE_TIME`.
+
+    https://micropub.spec.indieweb.org/#configuration
+
+    Servers aren't required to support this, so if one returns an unexpected
+    response, eg HTTP 400 or something other than a JSON object, we treat it as
+    empty, as the spec recommends. Other errors, eg 401 or 503, are raised.
+
+    Returns:
+      dict: ``q=config`` response. Don't modify it, it's shared!
+    """
+    logger.info(f'Fetching config from {self.endpoint}')
+    try:
+      config = self._request(util.requests_get, self.endpoint,
+                             params={'q': 'config'}).json()
+    except requests.HTTPError as e:
+      if e.response.status_code not in CONFIG_UNSUPPORTED_CODES:
+        raise
+      config = None
+    except requests.JSONDecodeError:
+      config = None
+
+    logger.info(f'  got {config}')
+    return config if isinstance(config, dict) else {}
+
   def create(self, obj, include_link=OMIT_LINK, ignore_formatting=False,
              **kwargs):
     """Creates a new Micropub post.
 
     https://micropub.spec.indieweb.org/#create
+
+    If ``obj``'s audience is ``@private``, creates it with ``visibility=private``,
+    but only if the server's config says it supports that. Servers ignore
+    properties they don't recognize, so otherwise the post would be public.
+    https://github.com/indieweb/micropub-extensions/issues/8#issuecomment-536301952
 
     Args:
       obj (dict): ActivityStreams object
@@ -99,11 +145,19 @@ class Micropub(Source):
       response header, otherwise an empty dict.
 
     Raises:
-      NotImplementedError: for blocks, since they would be published as public
-        posts
+      NotImplementedError: for blocks, private posts if the server doesn't support
+        them, and other non-public audiences, eg followers only and DMs, since they
+        would be published as public posts
     """
     mf2 = self._to_mf2(obj, ignore_formatting=ignore_formatting)
     props = mf2['properties']
+
+    if as1.is_public(obj) is False:
+      if '@private' not in [to.get('alias') for to in as1.get_objects(obj, 'to')]:
+        raise NotImplementedError('Micropub only supports public and private posts')
+      elif 'private' not in (self.config().get('visibility') or []):
+        raise NotImplementedError(f"{self.endpoint} doesn't support private posts")
+      props['visibility'] = ['private']
 
     url = obj.get('url')
     if include_link == INCLUDE_LINK and url:
@@ -196,7 +250,7 @@ class Micropub(Source):
 
     https://micropub.spec.indieweb.org/#media-endpoint
 
-    Discovers the media endpoint with a ``q=config`` query if necessary.
+    Discovers the media endpoint with :meth:`config` if necessary.
 
     Args:
       data (bytes or file-like object)
@@ -211,12 +265,8 @@ class Micropub(Source):
       ValueError: if the media endpoint doesn't return the file's URL
     """
     if not self.media_endpoint:
-      logger.info(f'Discovering media endpoint on {self.endpoint}')
-      config = self._request(util.requests_get, self.endpoint,
-                             params={'q': 'config'}).json()
-      if not (media_endpoint := config.get('media-endpoint')):
+      if not (media_endpoint := self.config().get('media-endpoint')):
         raise NotImplementedError(f'{self.endpoint} has no media endpoint')
-      logger.info(f'  got {media_endpoint}')
       self.media_endpoint = media_endpoint
 
     filename = 'file' + (mimetypes.guess_extension(mime_type) or '')

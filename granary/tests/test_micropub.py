@@ -15,11 +15,18 @@ ENDPOINT = 'http://mp.example/micropub'
 MEDIA_ENDPOINT = 'http://mp.example/media'
 TOKEN = 'towkin'
 
+PRIVATE_NOTE = {
+  'objectType': 'note',
+  'content': 'foo bar',
+  'to': [{'objectType': 'group', 'alias': '@private'}],
+}
+
 
 class MicropubTest(testutil.TestCase):
 
   def setUp(self):
     super().setUp()
+    Micropub.config.cache.clear()
     self.micropub = Micropub(ENDPOINT, TOKEN)
     self.mock_get = self.start_patch(util.session, 'get')
     self.mock_post = self.start_patch(util.session, 'post')
@@ -269,6 +276,124 @@ class MicropubTest(testutil.TestCase):
         'objectType': 'note',
         'content': 'foo bar',
       })
+
+  def test_create_private(self):
+    self.mock_get.return_value = requests_response({
+      'visibility': ['public', 'unlisted', 'private'],
+    })
+    self.mock_post.return_value = requests_response(
+      '', headers={'Location': 'http://my/post'})
+
+    result = self.micropub.create(PRIVATE_NOTE)
+    self.assert_equals({'id': 'http://my/post', 'url': 'http://my/post'},
+                       result.content, result)
+
+    self.mock_get.assert_called_once()
+    args, kwargs = self.mock_get.call_args
+    self.assertEqual((ENDPOINT,), args)
+    self.assertEqual({'q': 'config'}, kwargs['params'])
+    self.assertEqual(f'Bearer {TOKEN}', kwargs['headers']['Authorization'])
+
+    self.assert_post(json={
+      'type': ['h-entry'],
+      'properties': {
+        'content': ['foo bar'],
+        'visibility': ['private'],
+      },
+    })
+
+  def test_create_private_not_supported(self):
+    for config in {}, {'visibility': None}, {'visibility': ['public', 'unlisted']}:
+      with self.subTest(config=config):
+        Micropub.config.cache.clear()
+        self.mock_get.return_value = requests_response(config)
+        with self.assertRaises(NotImplementedError):
+          self.micropub.create(PRIVATE_NOTE)
+
+    self.mock_post.assert_not_called()
+
+  def test_create_private_config_error(self):
+    self.mock_get.return_value = requests_response('', status=500)
+    with self.assertRaises(HTTPError):
+      self.micropub.create(PRIVATE_NOTE)
+
+    self.mock_post.assert_not_called()
+
+  def test_create_other_non_public_audience_not_implemented(self):
+    for to in ({'objectType': 'group', 'alias': '@followers'},
+               {'objectType': 'person', 'id': 'http://bob.example/'}):
+      with self.subTest(to=to), self.assertRaises(NotImplementedError):
+        self.micropub.create({**PRIVATE_NOTE, 'to': [to]})
+
+    self.mock_get.assert_not_called()
+    self.mock_post.assert_not_called()
+
+  def test_create_public_audience(self):
+    self.mock_post.return_value = requests_response(
+      '', headers={'Location': 'http://my/post'})
+    self.micropub.create({
+      **PRIVATE_NOTE,
+      'to': [{'objectType': 'group', 'alias': '@public'}],
+    })
+
+    self.mock_get.assert_not_called()
+    self.assert_post(json={
+      'type': ['h-entry'],
+      'properties': {'content': ['foo bar']},
+    })
+
+  def test_config_cached_per_endpoint_and_token(self):
+    self.mock_get.side_effect = [
+      requests_response({'visibility': ['private']}),
+      requests_response({'visibility': ['public']}),
+      requests_response({}),
+    ]
+
+    for _ in range(2):
+      self.assertEqual({'visibility': ['private']},
+                       Micropub(ENDPOINT, TOKEN).config())
+      self.assertEqual({'visibility': ['public']},
+                       Micropub(ENDPOINT, 'other').config())
+      self.assertEqual({}, Micropub('http://other.example/mp', TOKEN).config())
+
+    self.assertEqual(3, self.mock_get.call_count)
+
+  def test_config_not_supported(self):
+    for resp in (
+        requests_response({'error': 'invalid_request'}, status=400),
+        requests_response('', status=404),
+        requests_response('', status=405),
+        requests_response('', status=501),
+        requests_response(''),
+        requests_response('<html>hi</html>'),
+        requests_response('[]'),
+        requests_response('null'),
+    ):
+      with self.subTest(status=resp.status_code, text=resp.text):
+        Micropub.config.cache.clear()
+        self.mock_get.reset_mock()
+        self.mock_get.return_value = resp
+        self.assertEqual({}, self.micropub.config())
+        self.assertEqual({}, self.micropub.config())
+        self.mock_get.assert_called_once()
+
+  def test_config_auth_error(self):
+    for status in 401, 403:
+      with self.subTest(status=status):
+        self.mock_get.return_value = requests_response('', status=status)
+        with self.assertRaises(HTTPError):
+          self.micropub.config()
+
+  def test_config_error_not_cached(self):
+    self.mock_get.side_effect = [
+      requests_response('', status=500),
+      requests_response({'visibility': ['private']}),
+    ]
+
+    with self.assertRaises(HTTPError):
+      self.micropub.config()
+
+    self.assertEqual({'visibility': ['private']}, self.micropub.config())
 
   def test_update_note(self):
     self.mock_post.return_value = requests_response('', status=204)
