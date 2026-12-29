@@ -330,6 +330,9 @@ _Non-breaking changes:_
 * `micropub`:
   * Add `Micropub.config`, cached for 10 minutes.
   * `Micropub.create`: support `@private` audience via the [`visibility` extension](https://github.com/indieweb/micropub-extensions/issues/8#issuecomment-536301952), if the server supports it. Otherwise, and for other non-public audiences, raise `NotImplementedError` instead of posting publicly.
+* `Mastodon`, `Pixelfed`:
+  * `create`: add `media_ids` kwarg for media that's already uploaded.
+  * `create`, `preview_create`: support audio attachments.
 * `Bluesky`, `Mastodon`:
   * `get_activities_response`: when a reply has new replies, also add them to the posts above it in the thread that are in the same response. ([bridgy#1694](https://github.com/snarfed/bridgy/issues/1694), [bridgy#2013](https://github.com/snarfed/bridgy/issues/2013))
 

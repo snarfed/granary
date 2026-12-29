@@ -1557,6 +1557,46 @@ class MastodonTest(testutil.TestCase):
     self.assertEqual(
       b'pic 1', self.mock_post.call_args_list[1].kwargs['files']['file'][1].read())
 
+  def test_create_with_media_ids(self):
+    self.mock_get.return_value = requests_response('pic')
+    self.mock_post.side_effect = [
+      requests_response({'id': 'b'}),   # API_MEDIA image
+      requests_response(STATUS),        # API_STATUSES
+    ]
+
+    result = self.mastodon.create(MEDIA_OBJECT, media_ids={
+      'http://foo.com/video.mp4': 'a',
+      'http://foo.com/image.jpg': None,
+      'http://foo.com/unused': 'c',
+    })
+    self.assert_equals(STATUS, result.content, result)
+
+    self.assertEqual(['http://foo.com/image.jpg'],
+                     [c.args[0] for c in self.mock_get.call_args_list])
+    self.assertEqual([INSTANCE + API_MEDIA, INSTANCE + API_STATUSES],
+                     [c.args[0] for c in self.mock_post.call_args_list])
+    self.assert_post(API_STATUSES, json={'status': 'foo ☕ bar', 'media_ids': ['a', 'b']})
+
+  def test_create_with_audio(self):
+    self.mock_get.return_value = requests_response('sound')
+    self.mock_post.side_effect = [
+      requests_response({'id': 'a'}),   # API_MEDIA
+      requests_response(STATUS),        # API_STATUSES
+    ]
+
+    result = self.mastodon.create({
+      'objectType': 'note',
+      'attachments': [{
+        'objectType': 'audio',
+        'stream': {'url': 'http://foo.com/audio.mp3'},
+      }],
+    })
+    self.assert_equals(STATUS, result.content, result)
+
+    self.assertEqual(['http://foo.com/audio.mp3'],
+                     [c.args[0] for c in self.mock_get.call_args_list])
+    self.assert_post(API_STATUSES, json={'status': '', 'media_ids': ['a']})
+
   def test_create_with_too_many_media(self):
     image_urls = [f'http://my/picture/{i}' for i in range(mastodon.MAX_MEDIA)]
     obj = {
@@ -1573,7 +1613,7 @@ class MastodonTest(testutil.TestCase):
     self.assertEqual('<span class="verb">toot</span>:', preview.description)
     self.assertEqual("""\
 <br /><br />\
-<video controls src="http://my/video"><a href="http://my/video">this video</a></video> \
+<video controls src="http://my/video"><a href="http://my/video">this media</a></video> \
 &nbsp; <img src="http://my/picture/0" alt="" /> \
 &nbsp; <img src="http://my/picture/1" alt="" /> \
 &nbsp; <img src="http://my/picture/2" alt="" />""",

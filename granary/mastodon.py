@@ -815,7 +815,7 @@ class Mastodon(source.Source):
     }
 
   def create(self, obj, include_link=source.OMIT_LINK, ignore_formatting=False,
-             **kwargs):
+             media_ids=None, **kwargs):
     """Creates a status (aka toot), reply, boost (aka reblog), or favorite.
 
     https://docs.joinmastodon.org/methods/statuses/
@@ -831,6 +831,9 @@ class Mastodon(source.Source):
       obj: ActivityStreams object
       include_link (str)
       ignore_formatting (bool)
+      media_ids (dict): optional mapping from str image, video, or audio URL in
+        ``obj`` to str Mastodon media id for media that has already been uploaded
+        to the user's instance. These URLs aren't fetched or uploaded again.
 
     Raises:
       NotImplementedError: for statuses with other non-public audiences, eg
@@ -842,7 +845,7 @@ class Mastodon(source.Source):
       ``type`` keys (all optional) for the newly created object (or None)
     """
     return self._create(obj, preview=False, include_link=include_link,
-                        ignore_formatting=ignore_formatting)
+                        ignore_formatting=ignore_formatting, media_ids=media_ids)
 
   def preview_create(self, obj, include_link=source.OMIT_LINK,
                      ignore_formatting=False):
@@ -862,7 +865,7 @@ class Mastodon(source.Source):
                         ignore_formatting=ignore_formatting)
 
   def _create(self, obj, preview=None, include_link=source.OMIT_LINK,
-              ignore_formatting=False):
+              ignore_formatting=False, media_ids=None):
     """Creates or previews a status (aka toot), reply, boost (aka reblog), or favorite.
 
     https://docs.joinmastodon.org/methods/statuses/
@@ -874,6 +877,7 @@ class Mastodon(source.Source):
       preview: bool
       include_link: str
       ignore_formatting: bool
+      media_ids: dict, see :meth:`create`
 
     Returns:
       CreationResult. If preview is True, the content will be an HTML snippet.
@@ -893,9 +897,10 @@ class Mastodon(source.Source):
     atts = obj.get('attachments', [])
     images = util.dedupe_urls(util.get_list(obj, 'image') +
                               [a for a in atts if as1.object_type(a) == 'image'])
-    videos = util.dedupe_urls([obj] + [a for a in atts if as1.object_type(a) == 'video'],
-                              key='stream')
-    has_media = (images or videos) and (type in ('note', 'article') or is_reply)
+    video_audio = util.dedupe_urls(
+      [obj] + [a for a in atts if as1.object_type(a) in ('video', 'audio')],
+      key='stream')
+    has_media = (images or video_audio) and (type in ('note', 'article') or is_reply)
 
     # prefer displayName over content for articles
     #
@@ -1007,17 +1012,17 @@ class Mastodon(source.Source):
       else:
         preview_description += Markup('<span class="verb">{}</span>:').format(self.TYPE_LABELS['post'])
 
-      num_media = len(videos) + len(images)
+      num_media = len(video_audio) + len(images)
       if num_media > MAX_MEDIA:
-        videos = videos[:MAX_MEDIA]
-        images = images[:max(MAX_MEDIA - len(videos), 0)]
-        logger.warning(f'Found {num_media} media! Only using the first {MAX_MEDIA}: {videos + images!r}')
+        video_audio = video_audio[:MAX_MEDIA]
+        images = images[:max(MAX_MEDIA - len(video_audio), 0)]
+        logger.warning(f'Found {num_media} media! Only using the first {MAX_MEDIA}: {video_audio + images!r}')
 
       if preview:
         media_previews = [
           Markup('<video controls src="{url}"><a href="{url}">{name}</a></video>').format(
-            url=util.get_url(vid, key='stream'), name=vid.get('displayName') or 'this video')
-          for vid in videos
+            url=util.get_url(va, key='stream'), name=va.get('displayName') or 'this media')
+          for va in video_audio
         ] + [
           Markup('<img src="{url}" alt="{alt}" />').format(
             url=util.get_url(img), alt=img.get('displayName') or '')
@@ -1029,7 +1034,7 @@ class Mastodon(source.Source):
                                       description=preview_description)
 
       else:
-        ids = self.upload_media(videos + images)
+        ids = self.upload_media(video_audio + images, existing=media_ids)
         if ids:
           data['media_ids'] = ids
         resp = self._post(API_STATUSES, json=data)
@@ -1112,8 +1117,8 @@ class Mastodon(source.Source):
     """Returns the local instance URL for a status with a given id."""
     return urljoin(self.instance, f'/web/statuses/{id}')
 
-  def upload_media(self, media):
-    """Uploads one or more images or videos from web URLs.
+  def upload_media(self, media, existing=None):
+    """Uploads one or more images, videos, or audio files from web URLs.
 
     * https://docs.joinmastodon.org/methods/statuses/media/
     * https://docs.joinmastodon.org/user/posting/#attachments
@@ -1121,16 +1126,27 @@ class Mastodon(source.Source):
     Args:
       media (sequence of dict): AS image or stream objects, eg:
         ``[{'url': 'http://picture', 'displayName': 'a thing'}, ...]``
+      existing (dict): optional mapping from str URL to str media id for media
+        that's already uploaded. These are returned as is, not uploaded again.
 
     Returns:
-      list of str: media ids for uploaded files
+      list of str: media ids for uploaded and existing files
     """
     uploaded = set()  # URLs uploaded so far; for de-duping
     ids = []
 
+    if not existing:
+      existing = {}
+
     for obj in media:
       url = util.get_url(obj, key='stream') or util.get_url(obj)
       if not url or url in uploaded:
+        continue
+
+      uploaded.add(url)
+
+      if id := existing.get(url):
+        ids.append(id)
         continue
 
       # TODO: mime type check?
@@ -1140,7 +1156,6 @@ class Mastodon(source.Source):
                                   alt=obj.get('displayName'))
 
       ids.append(upload['id'])
-      uploaded.add(url)
 
     return ids
 
