@@ -1127,6 +1127,81 @@ class MastodonTest(testutil.TestCase):
     self.assertIsNone(result.error_html)
     self.assert_post(API_STATUSES, json={'status': 'foo ☕ bar'})
 
+  def test_create_visibility(self):
+    public = {'objectType': 'group', 'alias': '@public'}
+    unlisted = {'objectType': 'group', 'alias': '@unlisted'}
+    private = {'objectType': 'group', 'alias': '@private'}
+    note = {'objectType': 'note', 'content': 'foo'}
+    post = {'objectType': 'activity', 'verb': 'post', 'content': 'foo'}
+
+    for obj, expected in (
+        (note, {}),
+        ({**note, 'to': [public]}, {}),
+        ({**note, 'cc': [public]}, {}),
+        ({**note, 'to': [unlisted]}, {'visibility': 'unlisted'}),
+        ({**note, 'cc': [unlisted]}, {'visibility': 'unlisted'}),
+        ({**note, 'to': [public], 'cc': [unlisted]}, {}),
+        ({**note, 'to': [private]}, {'visibility': 'direct'}),
+        ({**post, 'to': [private], 'object': note}, {'visibility': 'direct'}),
+        ({**post, 'object': {**note, 'to': [private]}}, {'visibility': 'direct'}),
+    ):
+      with self.subTest(obj=obj):
+        self.mock_post.reset_mock()
+        self.mock_post.return_value = requests_response(STATUS)
+        result = self.mastodon.create(obj)
+        self.assert_equals(STATUS, result.content, result)
+        self.assert_post(API_STATUSES, json={'status': 'foo', **expected})
+
+  def test_create_private_mention_not_implemented(self):
+    """Mastodon delivers direct statuses to everyone they mention."""
+    note = {
+      'objectType': 'note',
+      'content': 'hi Bob',
+      'to': [{'objectType': 'group', 'alias': '@private'}],
+      'tags': [{'objectType': 'mention', 'url': 'http://foo.com/@bob'}],
+    }
+    post = {
+      'objectType': 'activity',
+      'verb': 'post',
+      'content': 'hi Bob',
+      'object': note,
+    }
+
+    for obj in note, post:
+      for fn in self.mastodon.create, self.mastodon.preview_create:
+        with self.subTest(obj=obj, fn=fn), \
+             self.assertRaises(NotImplementedError):
+          fn(obj)
+
+    self.mock_post.assert_not_called()
+
+  def test_create_private_other_tag(self):
+    self.mock_post.return_value = requests_response(STATUS)
+    self.mastodon.create({
+      'objectType': 'note',
+      'content': 'foo #bar',
+      'to': [{'objectType': 'group', 'alias': '@private'}],
+      'tags': [{'objectType': 'hashtag', 'displayName': 'bar'}],
+    })
+    self.assert_post(API_STATUSES, json={
+      'status': 'foo #bar',
+      'visibility': 'direct',
+    })
+
+  def test_create_other_non_public_audience_not_implemented(self):
+    for to in ({'objectType': 'group', 'alias': '@followers'},
+               {'id': 'http://foo.com/users/alice/followers'},
+               {'objectType': 'person', 'id': 'http://foo.com/users/bob'}):
+      for fn in self.mastodon.create, self.mastodon.preview_create:
+        with self.subTest(to=to, fn=fn), self.assertRaises(NotImplementedError):
+          fn({
+            'objectType': 'note',
+            'content': 'foo',
+            'to': [to],
+          })
+
+    self.mock_post.assert_not_called()
+
   def test_create_bookmark(self):
     self.mock_post.return_value = requests_response(STATUS)
     result = self.mastodon.create({

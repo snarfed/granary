@@ -820,10 +820,22 @@ class Mastodon(source.Source):
 
     https://docs.joinmastodon.org/methods/statuses/
 
+    Statuses' visibility is based on ``obj``'s audience, ie ``to`` and ``cc``:
+
+    * none or ``@public``: the user's default visibility
+    * ``@unlisted``: ``unlisted``
+    * ``@private``: ``direct``, ie a self-DM. (Mastodon's ``private`` visibility is
+      followers only.)
+
     Args:
       obj: ActivityStreams object
       include_link (str)
       ignore_formatting (bool)
+
+    Raises:
+      NotImplementedError: for statuses with other non-public audiences, eg
+        followers only, and ``@private`` statuses with mention tags, since Mastodon
+        would deliver them to the mentioned users
 
     Returns:
       CreationResult: whose content will be a dict with ``id``, ``url``, and
@@ -969,6 +981,23 @@ class Mastodon(source.Source):
     elif (type in ('note', 'article') or is_reply or is_rsvp or
           (type == 'activity' and verb == 'post')):  # probably a bookmark
       data = {'status': content}
+
+      # is_public ignores post activities' own to and cc, so check them here too
+      aliases = [val.get('alias') for o in (obj, as1.get_object(obj))
+                 for field in ('to', 'cc') for val in as1.get_objects(o, field)]
+      if '@private' in aliases:
+        # direct statuses get delivered to everyone they mention. note that Mastodon
+        # finds mentions by parsing the status text, not from our tags, so if an
+        # @-mention is in content but not in tags, we'll miss it here, and Mastodon
+        # will deliver this private post to that user!
+        if as1.mentions(obj):
+          raise NotImplementedError("Private posts can't include @-mentions")
+        data['visibility'] = 'direct'
+      elif '@unlisted' in aliases and '@public' not in aliases:
+        data['visibility'] = 'unlisted'
+      elif as1.is_public(obj) is False:
+        # TODO: convert followers collections to visibility private
+        raise NotImplementedError('Only public, unlisted, and private posts are supported')
 
       if is_reply and base_url:
         preview_description += Markup('<span class="verb">{verb}</span> to <a href="{url}">this {post}</a>: {embed}').format(
