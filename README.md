@@ -335,6 +335,8 @@ _Non-breaking changes:_
   * `create`, `preview_create`: support audio attachments.
 * `Bluesky`, `Mastodon`:
   * `get_activities_response`: when a reply has new replies, also add them to the posts above it in the thread that are in the same response. ([bridgy#1694](https://github.com/snarfed/bridgy/issues/1694), [bridgy#2013](https://github.com/snarfed/bridgy/issues/2013))
+* `farcaster`:
+  * `to_as1`: add `article` tags for links in cast text, so that they get linkified. ([bridgy-fed#2796](https://github.com/snarfed/bridgy-fed/issues/2796))
 
 ### 13.0 - 2026-12-26
 

@@ -521,6 +521,26 @@ def to_as1(msg, client=None):
 
       obj['content'] = content + text[last:].decode()
 
+    # links aren't annotated in casts, clients find them in the text themselves
+    mention_ranges = [range(t['startIndex'], t['startIndex'] + t['length'])
+                      for t in obj['tags']]
+    links, splits = util.tokenize_links(obj['content'], skip_bare_cc_tlds=True,
+                                        skip_html_links=False)
+    end = 0
+    for link, before in zip(links, splits):
+      start = end + len(before)
+      end = start + len(link)
+      if (link.endswith('.eth')  # ENS name, not a web domain
+          or util.overlaps(range(start, end), mention_ranges)):
+        continue
+      obj['tags'].append({
+        'objectType': 'article',
+        'url': link if util.URL_RE.match(link) else f'http://{link}',
+        'displayName': link,
+        'startIndex': start,
+        'length': len(link),
+      })
+
     for embed in cast.embeds:
       if embed.HasField('url'):
         # technically we should HEAD the URL and look at its Content-Type

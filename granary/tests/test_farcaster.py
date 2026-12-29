@@ -1,7 +1,7 @@
 """Unit tests for farcaster.py."""
 from datetime import datetime, timezone
 import logging
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from blake3 import blake3
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -381,6 +381,66 @@ cast_add_body {
       },
     }
     self.assertEqual(msg, from_as1(obj))
+
+  def test_cast_with_links(self):
+    msg = message("""
+type: MESSAGE_TYPE_CAST_ADD
+cast_add_body {
+  text: "\\303\\251 , see https://foo.com/bar?x=y, baz.com/biff."
+  mentions: 456
+  mentions_positions: 3
+}
+""")
+    obj = {
+      'objectType': 'note',
+      'id': f'farcaster://123/0x{msg.hash.hex()}',
+      'url': f'https://farcaster.xyz/~/conversations/0x{msg.hash.hex()}',
+      'author': 'farcaster://123',
+      'content': 'é @456, see https://foo.com/bar?x=y, baz.com/biff.',
+      'content_is_html': False,
+      'published': '2022-01-02T03:04:05+00:00',
+      'tags': [{
+        'objectType': 'mention',
+        'url': 'farcaster://456',
+        'startIndex': 2,
+        'length': 4,
+      }, {
+        'objectType': 'article',
+        'url': 'https://foo.com/bar?x=y',
+        'displayName': 'https://foo.com/bar?x=y',
+        'startIndex': 12,
+        'length': 23,
+      }, {
+        'objectType': 'article',
+        'url': 'http://baz.com/biff',
+        'displayName': 'baz.com/biff',
+        'startIndex': 37,
+        'length': 12,
+      }],
+    }
+    self.assertEqual(obj, to_as1(msg))
+    self.assertEqual(msg, from_as1(obj))
+
+  def test_to_as1_cast_not_links(self):
+    client = Mock()
+    client.get_actor.return_value = {'username': 'foo-bar.com'}
+
+    msg = message("""
+type: MESSAGE_TYPE_CAST_ADD
+cast_add_body {
+  text: "Hey , alice.eth uses node.js"
+  mentions: 456
+  mentions_positions: 4
+}
+""")
+    obj = to_as1(msg, client=client)
+    self.assertEqual('Hey @foo-bar.com, alice.eth uses node.js', obj['content'])
+    self.assertEqual([{
+      'objectType': 'mention',
+      'url': 'farcaster://456',
+      'startIndex': 4,
+      'length': 12,
+    }], obj['tags'])
 
   def test_reply(self):
     msg = message("""
