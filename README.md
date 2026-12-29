@@ -325,6 +325,7 @@ _Non-breaking changes:_
 * `as1`:
   * Add new `merge_thread_replies` function.
 * `bluesky`:
+  * Add new `blob_cids` function.
   * `to_as1`: add `author` to `site.standard.publication`s.
 * `micropub`:
   * Add `Micropub.config`, cached for 10 minutes.

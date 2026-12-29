@@ -3149,6 +3149,29 @@ def blob_cid(blob):
     return blob.get('cid')
 
 
+def blob_cids(val):
+  """Returns the CIDs of all blobs in a record, including nested blobs.
+
+  Works on records in any lexicon. Only finds new style blobs, ie with ``$type:
+  blob``. Old style blobs don't have ``$type``, so they're ignored.
+  https://atproto.com/specs/data-model#blob-type
+
+  Args:
+    val (dict, list, or other value): ATProto record, or part of one
+
+  Returns:
+    set of str: base32-encoded CIDs
+  """
+  if isinstance(val, dict):
+    if val.get('$type') == 'blob':
+      return {blob_cid(val)}
+    val = val.values()
+  elif not isinstance(val, (list, tuple)):
+    return set()
+
+  return set().union(*(blob_cids(v) for v in val))
+
+
 class Bluesky(Source):
   """Bluesky source class. See file docstring and :class:`Source` class for
   details.

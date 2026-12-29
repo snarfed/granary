@@ -35,6 +35,7 @@ from .. import bluesky
 from ..bluesky import (
   at_uri_to_web_url,
   blob_cid,
+  blob_cids,
   blob_to_url,
   Bluesky,
   did_web_to_url,
@@ -6957,6 +6958,31 @@ class BlueskyTest(testutil.TestCase):
       **NEW_BLOB,
       'ref': CID.decode(cid_str),
     }, repo_did='did:plc:foo'))
+
+  def test_blob_cids(self):
+    a, b = [{
+      '$type': 'blob',
+      'ref': {'$link': cid},
+      'mimeType': 'image/png',
+      'size': 9,
+    } for cid in ('cid-a', 'cid-b')]
+
+    for val, expected in (
+        (None, set()),
+        ('foo', set()),
+        ({}, set()),
+        ([], set()),
+        ({'$type': 'com.example.foo', 'text': 'bar', 'n': 3}, set()),
+        (a, {'cid-a'}),
+        ({'avatar': a, 'banner': b}, {'cid-a', 'cid-b'}),
+        ({'embed': {'images': [{'image': a}, {'image': b}]}}, {'cid-a', 'cid-b'}),
+        ([[a], {'x': [b]}], {'cid-a', 'cid-b'}),
+        ([a, {'x': a}], {'cid-a'}),
+        # old style blobs don't have $type
+        ({'image': {'cid': 'cid-a', 'mimeType': 'image/png'}}, set()),
+    ):
+      with self.subTest(val=val):
+        self.assertEqual(expected, blob_cids(val))
 
   def test_blob_cid(self):
     cid = NEW_BLOB['ref']['$link']
