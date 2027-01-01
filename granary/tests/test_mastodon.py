@@ -6,7 +6,7 @@ from urllib.parse import quote, unquote
 from webutil import testutil, util
 from webutil.testutil import requests_response
 from webutil.util import HTTP_TIMEOUT, json_dumps, json_loads
-from requests import HTTPError
+from requests import HTTPError, Timeout
 
 from .. import mastodon
 from .. import source
@@ -19,6 +19,7 @@ from ..mastodon import (
   API_FAVORITED_BY,
   API_FOLLOW,
   API_MEDIA,
+  API_MEDIA_STATUS,
   API_NOTIFICATIONS,
   API_REBLOG,
   API_REBLOGGED_BY,
@@ -1532,8 +1533,8 @@ class MastodonTest(testutil.TestCase):
       requests_response('pic 1'),  # image.jpg
     ]
     self.mock_post.side_effect = [
-      requests_response({'id': 'a'}),   # API_MEDIA video
-      requests_response({'id': 'b'}),   # API_MEDIA image
+      requests_response({'id': 'a', 'url': 'http://a'}),   # API_MEDIA video
+      requests_response({'id': 'b', 'url': 'http://b'}),   # API_MEDIA image
       requests_response(STATUS),        # API_STATUSES
     ]
 
@@ -1560,7 +1561,7 @@ class MastodonTest(testutil.TestCase):
   def test_create_with_media_ids(self):
     self.mock_get.return_value = requests_response('pic')
     self.mock_post.side_effect = [
-      requests_response({'id': 'b'}),   # API_MEDIA image
+      requests_response({'id': 'b', 'url': 'http://b'}),   # API_MEDIA image
       requests_response(STATUS),        # API_STATUSES
     ]
 
@@ -1580,7 +1581,7 @@ class MastodonTest(testutil.TestCase):
   def test_create_with_audio(self):
     self.mock_get.return_value = requests_response('sound')
     self.mock_post.side_effect = [
-      requests_response({'id': 'a'}),   # API_MEDIA
+      requests_response({'id': 'a', 'url': 'http://a'}),   # API_MEDIA
       requests_response(STATUS),        # API_STATUSES
     ]
 
@@ -1624,7 +1625,8 @@ class MastodonTest(testutil.TestCase):
       [requests_response('vid')] +
       [requests_response('pic') for _ in image_urls[:-1]])
     self.mock_post.side_effect = (
-      [requests_response({'id': str(i)}) for i in range(mastodon.MAX_MEDIA)] +
+      [requests_response({'id': str(i), 'url': f'http://{i}'})
+       for i in range(mastodon.MAX_MEDIA)] +
       [requests_response(STATUS)])
 
     result = self.mastodon.create(obj)
@@ -1674,15 +1676,67 @@ class MastodonTest(testutil.TestCase):
                      files={'file': ('file', b'vid data', 'video/mp4')})
 
   def test_upload_file_minimal(self):
-    # url is null if the server is still processing the file
     self.mock_post.return_value = requests_response(
-      {'id': '123', 'url': None, 'meta': None})
+      {'id': '123', 'url': 'http://foo.com/media/123.jpg', 'meta': None})
 
-    self.assert_equals({'id': '123'},
+    self.assert_equals({'id': '123', 'url': 'http://foo.com/media/123.jpg'},
                        self.mastodon.upload_file(b'pic data', 'image/jpeg'))
 
     self.assert_post(API_MEDIA, data={},
                      files={'file': ('file', b'pic data', 'image/jpeg')})
+
+  @patch.object(mastodon, 'sleep_fn')
+  def test_upload_file_processing(self, mock_sleep):
+    self.mock_post.return_value = requests_response(
+      {'id': '123', 'url': None, 'meta': None}, status=202)
+    self.mock_get.side_effect = [
+      requests_response({'id': '123', 'url': None}, status=206),
+      # Pixelfed returns a temporary url while it's still processing
+      requests_response({'id': '123', 'url': 'http://foo.com/tmp.mp4'}, status=206),
+      requests_response({'id': '123', 'url': None}),
+      requests_response({
+        'id': '123',
+        'url': 'http://foo.com/media/123.mp4',
+        'meta': {'original': {'width': 640, 'height': 480, 'duration': 5.5}},
+      }),
+    ]
+
+    self.assert_equals({
+      'id': '123',
+      'url': 'http://foo.com/media/123.mp4',
+      'width': 640,
+      'height': 480,
+      'duration': 5.5,
+    }, self.mastodon.upload_file(b'vid data', 'video/mp4'))
+
+    self.assertEqual([INSTANCE + API_MEDIA_STATUS % '123'] * 4,
+                     [c.args[0] for c in self.mock_get.call_args_list])
+    self.assert_get(API_MEDIA_STATUS % '123')
+    self.assertEqual([0, 1, 2, 3], [c.args[0] for c in mock_sleep.call_args_list])
+
+  @patch.object(mastodon, 'sleep_fn')
+  def test_upload_file_processing_times_out(self, mock_sleep):
+    self.mock_post.return_value = requests_response(
+      {'id': '123', 'url': None}, status=202)
+    self.mock_get.return_value = requests_response(
+      {'id': '123', 'url': 'http://foo.com/tmp.mp4'}, status=206)
+
+    with self.assertRaises(Timeout):
+      self.mastodon.upload_file(b'vid data', 'video/mp4')
+
+    self.assertEqual(60, sum(c.args[0] for c in mock_sleep.call_args_list))
+
+  @patch.object(mastodon, 'sleep_fn')
+  def test_upload_file_processing_fails(self, _):
+    self.mock_post.return_value = requests_response(
+      {'id': '123', 'url': None}, status=202)
+    self.mock_get.return_value = requests_response(
+      {'error': 'Error processing thumbnail for uploaded media'}, status=422)
+
+    with self.assertRaises(HTTPError):
+      self.mastodon.upload_file(b'vid data', 'video/mp4')
+
+    self.mock_get.assert_called_once()
 
   def test_upload_file_error(self):
     self.mock_post.return_value = requests_response(

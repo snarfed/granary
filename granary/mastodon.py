@@ -10,10 +10,11 @@ https://docs-develop.pleroma.social/backend/API/differences_in_mastoapi_response
 import itertools
 import logging
 import re
+import time
 from urllib.parse import quote, unquote, urljoin
 
 from markupsafe import Markup
-from requests import HTTPError, JSONDecodeError, RequestException
+from requests import HTTPError, JSONDecodeError, RequestException, Timeout
 from webutil import util
 from webutil.util import json_dumps, json_loads
 
@@ -30,7 +31,8 @@ API_FAVORITED_BY = '/api/v1/statuses/%s/favourited_by'
 API_FOLLOW = '/api/v1/accounts/%s/follow'
 API_FOLLOWERS = '/api/v1/accounts/%s/followers?limit=80'
 API_FOLLOWING = '/api/v1/accounts/%s/following?limit=80'
-API_MEDIA = '/api/v1/media'
+API_MEDIA = '/api/v2/media'
+API_MEDIA_STATUS = '/api/v1/media/%s'
 API_NOTIFICATIONS = '/api/v1/notifications'
 API_REBLOG = '/api/v1/statuses/%s/reblog'
 API_REBLOGGED_BY = '/api/v1/statuses/%s/reblogged_by'
@@ -62,6 +64,12 @@ AS1_TO_MEDIA_TYPES = {as1: masto for masto, as1 in MEDIA_TYPES.items()}
 # Not documented, but here's the Mastodon commit that added this limit:
 # https://github.com/tootsuite/mastodon/commit/5f511324b6#diff-11783d64d04391768226f7d45a610898R40
 MAX_MEDIA = 4
+
+# how long to wait before each check on whether uploaded media has finished
+# processing, in seconds. adds up to 60s
+MEDIA_POLL_DELAYS = (0, 1, 2, 3, 4, 5, 5, 10, 10, 10, 10)
+
+sleep_fn = time.sleep
 
 # copied from Mastodon's source on 2019-10-21, then revised the lookbehind
 # https://github.com/tootsuite/mastodon/blob/6bee7b820dcde6d487e93b8699d4aab3e49bedc4/app/models/account.rb#L52-L53
@@ -1162,7 +1170,11 @@ class Mastodon(source.Source):
   def upload_file(self, data, mime_type, alt=None):
     """Uploads an image, video, or audio file.
 
-    https://docs.joinmastodon.org/methods/media/#v1
+    If the server processes the file in the background, eg to transcode video,
+    waits up to a minute for it to finish.
+
+    * https://docs.joinmastodon.org/methods/media/#v2
+    * https://docs.joinmastodon.org/methods/media/#get
 
     Args:
       data (bytes or file-like object)
@@ -1171,6 +1183,9 @@ class Mastodon(source.Source):
 
     Returns:
       dict: AS1 media object. See :meth:`Source.upload_file`.
+
+    Raises:
+      requests.Timeout: if the server doesn't finish processing the file in time
     """
     params = {}
     if alt:
@@ -1179,6 +1194,26 @@ class Mastodon(source.Source):
     media = self._post(API_MEDIA, files={'file': ('file', data, mime_type)},
                        data=params)
     logger.info(f'Got: {media}')
+
+    if not media.get('url'):
+      id = media['id']
+      for delay in MEDIA_POLL_DELAYS:
+        sleep_fn(delay)
+        resp = self._get(API_MEDIA_STATUS % id, return_json=False)
+        media = resp.json()
+        # 206 means still processing
+        # https://docs.joinmastodon.org/methods/media/#206-partial-content
+        #
+        # TODO: Pixelfed may include a temporary url, and may return HTTP 200 with
+        # a url *before* it's finished processing! due to the media_fast_process
+        # setting that's on by default.
+        # https://github.com/pixelfed/pixelfed/blob/e8ee67394375d716f7f88afe00fbe5c623d9ac8e/config/pixelfed.php#L312-L324
+        if resp.status_code == 200 and media.get('url'):
+          break
+      else:
+        raise Timeout(f'{self.instance} is still processing {mime_type} media {id}')
+
+      logger.info(f'{self.instance} finished processing {mime_type} media {id}: {media}')
 
     meta = (media.get('meta') or {}).get('original') or {}
     return util.trim_nulls({
