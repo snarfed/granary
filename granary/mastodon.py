@@ -69,6 +69,10 @@ MAX_MEDIA = 4
 # processing, in seconds. adds up to 60s
 MEDIA_POLL_DELAYS = (0, 1, 2, 3, 4, 5, 5, 10, 10, 10, 10)
 
+# Pixelfed returns this as media's blurhash until it generates the real one
+# https://github.com/pixelfed/pixelfed/blob/e8ee67394375d716f7f88afe00fbe5c623d9ac8e/app/Transformer/Api/MediaTransformer.php
+PIXELFED_PLACEHOLDER_BLURHASH = 'U4Rfzst8?bt7ogayj[j[~pfQ9Goe%Mj[WBay'
+
 sleep_fn = time.sleep
 
 # copied from Mastodon's source on 2019-10-21, then revised the lookbehind
@@ -1204,14 +1208,21 @@ class Mastodon(source.Source):
         # 206 means still processing
         # https://docs.joinmastodon.org/methods/media/#206-partial-content
         #
-        # TODO: Pixelfed may include a temporary url, and may return HTTP 200 with
-        # a url *before* it's finished processing! due to the media_fast_process
-        # setting that's on by default.
-        # https://github.com/pixelfed/pixelfed/blob/e8ee67394375d716f7f88afe00fbe5c623d9ac8e/config/pixelfed.php#L312-L324
-        if resp.status_code == 200 and media.get('url'):
+        # Pixelfed may include a temporary url, and may return HTTP 200 with a url
+        # *before* it's finished processing, due to the media_fast_process setting
+        # that's on by default. so, also wait for it to generate a blurhash.
+        # https://github.com/pixelfed/pixelfed/issues/8293
+        #
+        # TODO: Pixelfed through v0.15.2 may still optimize images after
+        # generating their blurhash, which changes their bytes
+        ready = resp.status_code == 200 and media.get('url')
+        if ready and media.get('blurhash') != PIXELFED_PLACEHOLDER_BLURHASH:
           break
       else:
-        raise Timeout(f'{self.instance} is still processing {mime_type} media {id}')
+        # Pixelfed doesn't generate blurhashes for some media, eg GIFs in older
+        # versions, so if that's all we're missing, use what we have
+        if not ready:
+          raise Timeout(f'{self.instance} is still processing {mime_type} media {id}')
 
       logger.info(f'{self.instance} finished processing {mime_type} media {id}: {media}')
 
