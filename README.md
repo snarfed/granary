@@ -336,6 +336,8 @@ _Non-breaking changes:_
   * `create`, `upload_file`: switch media uploads from the deprecated `/api/v1/media` endpoint to `/api/v2/media`, and wait up to a minute for the server to finish processing them. If it doesn't, raise `requests.Timeout`.
 * `Bluesky`, `Mastodon`:
   * `get_activities_response`: when a reply has new replies, also add them to the posts above it in the thread that are in the same response. ([bridgy#1694](https://github.com/snarfed/bridgy/issues/1694), [bridgy#2013](https://github.com/snarfed/bridgy/issues/2013))
+* `nostr`:
+  * `to_as1`: convert quoted posts, ie `q` tags and `nostr:note...` and `nostr:nevent...` URIs in content, to `note` attachments.
 
 ### 13.0 - 2026-12-26
 

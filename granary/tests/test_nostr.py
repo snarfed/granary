@@ -669,6 +669,11 @@ class NostrTest(testutil.TestCase):
         'startIndex': 78,
         'length': 76,
       }],
+      'attachments': [{
+        'objectType': 'note',
+        'id': 'nostr:' + ID,
+        'url': f'https://njump.me/{NEVENT}',
+      }],
     }
 
     self.assert_equals(expected, to_as1(note), ignore=['@context', 'to'])
@@ -927,6 +932,49 @@ class NostrTest(testutil.TestCase):
           'content': content,
           'attachments': [{'objectType': 'note', **attachment}],
         }), ignore=['id'])
+
+  def test_to_as1_quote(self):
+    naddr_tag = ['q', f'30023:{PUBKEY}:foo', 'wss://relay']
+    uri_2 = id_to_uri('note', PUBKEY_2)
+    bad_uri = URI_NEVENT[:-1] + 'q'
+
+    for content, tags, expected_content, expected_ids in [
+        # q tag and URI
+        (f'foo\n\n{URI_NEVENT}', [['q', ID, 'wss://relay', PUBKEY]], 'foo', [ID]),
+        # only URI
+        (f'foo {URI_NEVENT}', [], 'foo', [ID]),
+        (f'foo {URI}', [], 'foo', [ID]),
+        # only q tag
+        ('foo', [['q', ID]], 'foo', [ID]),
+        # no other content
+        (URI_NEVENT, [['q', ID]], '', [ID]),
+        # URI isn't at the end, leave it alone
+        (f'foo {URI_NEVENT} bar', [['q', ID]], f'foo {URI_NEVENT} bar', [ID]),
+        # multiple
+        (f'foo\n{URI_NEVENT}\n{uri_2}', [['q', PUBKEY_2]], 'foo', [PUBKEY_2, ID]),
+        # unsupported or invalid
+        ('foo', [naddr_tag, ['q'], ['q', '']], 'foo', []),
+        (f'foo {bad_uri}', [], f'foo {bad_uri}', []),
+    ]:
+      with self.subTest(content=content, tags=tags):
+        self.assert_equals(util.trim_nulls({
+          'objectType': 'note',
+          'author': PUBKEY_URI,
+          'content': expected_content,
+          'content_is_html': False,
+          'published': NOW_ISO,
+          'attachments': [{
+            'objectType': 'note',
+            'id': f'nostr:{id}',
+            'url': f'https://njump.me/{bech32_encode("nevent", id)}',
+          } for id in expected_ids],
+        }), to_as1({
+          'kind': KIND_NOTE,
+          'pubkey': PUBKEY,
+          'content': content,
+          'created_at': NOW_TS,
+          'tags': tags,
+        }))
 
   def test_to_as1_video_event_nip71(self):
     # divine's format

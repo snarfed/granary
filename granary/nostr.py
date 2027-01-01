@@ -930,14 +930,24 @@ def to_as1(event, id_format='hex', nostr_uri_ids=True):
           att['displayName'] = alt
           break
 
+    # these are all known to be valid hex ids
+    quote_ids = [tag[1] for tag in tags
+                 if tag[0] == 'q' and len(tag) >= 2 and ID_RE.fullmatch(tag[1])]
+    quote_uris = []
+
     # convert NIP-27 user mentions in content to AS1 tags, and replace
     # URIs in content with mentioned users' handles
     #
     # can't easily do this in granary.nostr.to_as1 because we need to fetch
     # the Nostr user
     for match in URI_RE.finditer(obj['content'] or ''):
-      if match['prefix'] in ('npub', 'nprofile'):
-        uri = match.group(0)
+      uri = match.group(0)
+      if match['prefix'] in ('note', 'nevent'):
+        quote_id = uri_to_id(uri)
+        if quote_id and ID_RE.fullmatch(quote_id):
+          quote_ids.append(quote_id)
+          quote_uris.append(uri)
+      elif match['prefix'] in ('npub', 'nprofile'):
         obj['tags'].append({
           'objectType': 'mention',
           'url': make_id(uri_to_id(uri), 'npub'),
@@ -945,6 +955,24 @@ def to_as1(event, id_format='hex', nostr_uri_ids=True):
           'startIndex': match.start(),
           'length': match.end() - match.start(),
         })
+
+    # quoted posts, from NIP-18 q tags and NIP-27 URIs in content. q tags are
+    # optional in NIP-27. they can also have NIP-33 addresses, which we don't
+    # support yet.
+    # https://nips.nostr.com/18#quote-reposts
+    for quote_id in util.uniquify(quote_ids):
+      obj['attachments'].append({
+        'objectType': 'note',
+        'id': make_id(quote_id, 'note'),
+        'url': Nostr.object_url(bech32_encode('nevent', quote_id)),
+      })
+
+    # remove quoted post URIs from the end of content
+    for uri in reversed(quote_uris):
+      content = obj['content'].rstrip()
+      if not content.endswith(uri):
+        break
+      obj['content'] = content.removesuffix(uri).rstrip()
 
   elif kind in (KIND_REPOST, KIND_GENERIC_REPOST):  # repost
     obj.update({
