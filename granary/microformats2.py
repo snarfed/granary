@@ -980,7 +980,8 @@ def render_content(obj, include_location=True, synthesize_content=True,
                    white_space_pre=True):
   """Renders the content of an ActivityStreams object as HTML.
 
-  Includes tags, mentions, and optionally attachments. Attached posts, ie notes
+  Includes tags, mentions, and optionally attachments. If the content is plain
+  text, bare URLs in it are linked. Attached posts, ie notes
   and articles, eg quoted posts, are rendered with :func:`json_to_html`, inside
   ``<blockquote>`` elements.
 
@@ -1051,20 +1052,34 @@ def _prepare_content(obj, synthesize_content=True, render_attachments=False,
     last_end = end
   segments.append((content[last_end:], None))
 
+  is_plain_text = content and not as1.is_html(obj, 'content')
+
+  # linkify bare URLs in plain text, outside the tags we linked above
+  # TODO: do this for HTML content too. we'd need to parse it and only linkify
+  # text nodes outside <a> tags.
+  if is_plain_text:
+    linked = []
+    for text, url in segments:
+      if url:
+        linked.append((text, url))
+        continue
+      links, splits = util.tokenize_links(text, skip_html_links=False,
+                                          require_scheme=True)
+      for split, link in zip(splits, links):
+        linked += [(split, None), (link, link)]
+      linked.append((splits[-1], None))
+    segments = linked
+
   # is whitespace in this content meaningful? standard heuristic: if there are
   # no HTML tags in it, and it has a newline, then assume yes.
   # https://indiewebcamp.com/note#Indieweb_whitespace_thinking
   # https://github.com/snarfed/granary/issues/80
   pre = False
-  if content and not as1.is_html(obj, 'content') and '\n' in content:
+  if is_plain_text and '\n' in content:
     if white_space_pre:
       pre = True
     else:
       segments = [(text.replace('\n', '<br />\n'), url) for text, url in segments]
-
-  # TODO: linkify bare URLs in content. util.linkify only takes plain text, and
-  # content may be HTML, so this would need to parse it and linkify only text
-  # nodes outside <a> tags, including the mention links we added above.
 
   # the image field. may be multiply valued.
   images = []

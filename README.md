@@ -340,6 +340,7 @@ _Non-breaking changes:_
   * `from_as1`: render attached notes and articles, eg quoted posts, as full sanitized `h-cite`s, including permalink and published date.
 * `microformats2`:
   * `render_content`: when `render_attachments` is True, include attached notes and articles, eg quoted posts.
+  * `render_content`: link bare `http(s)` URLs in plain text content. This also applies to `from_as1` and HTML, Atom, RSS, and JSON Feed output.
   * HTML rendering: hide `p-uid`, and add link text to posts that only have a URL.
   * `from_as1`: add `white_space_pre` kwarg.
   * `from_as1`: for `note` attachments, only use `id` as `url` if it's a web URL.

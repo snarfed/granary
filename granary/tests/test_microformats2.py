@@ -471,6 +471,47 @@ bar<br />
   'tags': [{'url': 'http://baz', 'startIndex': 8, 'length': 3}]
 }, white_space_pre=False))
 
+  def test_render_content_plain_text_links_bare_urls(self):
+    self.assert_equals(
+      'foo <a href="http://bar.com/baz?x=y">http://bar.com/baz?x=y</a>, (<a href="https://biff.com/">https://biff.com/</a>). boff.com at://did:plc:abc/x',
+      microformats2.render_content({
+        'content': 'foo http://bar.com/baz?x=y, (https://biff.com/). boff.com at://did:plc:abc/x',
+      }))
+
+  def test_render_content_plain_text_links_bare_urls_and_tags(self):
+    self.assert_equals(
+      '<a href="http://a.com/">http://a.com/</a> <a href="http://bob.com/">@bob</a> <a href="http://full.com/b">http://b.com/</a> <a href="http://c.com/">http://c.com/</a>',
+      microformats2.render_content({
+        'content': 'http://a.com/ @bob http://b.com/ http://c.com/',
+        'tags': [
+          {'url': 'http://bob.com/', 'startIndex': 14, 'length': 4},
+          {'url': 'http://full.com/b', 'startIndex': 19, 'length': 13},
+        ],
+      }))
+
+  def test_render_content_plain_text_links_bare_urls_newlines(self):
+    obj = {'content': 'foo\nhttp://bar.com/\nbaz'}
+    self.assert_html_equals("""\
+<div style="white-space: pre">foo
+<a href="http://bar.com/">http://bar.com/</a>
+baz</div>
+""", microformats2.render_content(obj))
+    self.assert_html_equals("""\
+foo<br />
+<a href="http://bar.com/">http://bar.com/</a><br />
+baz
+""", microformats2.render_content(obj, white_space_pre=False))
+
+  def test_render_content_html_doesnt_link_bare_urls(self):
+    for content in (
+        '<p>foo http://bar.com/ <a href="http://baz.com/">http://baz.com/</a></p>',
+        'foo &amp; http://bar.com/',
+    ):
+      with self.subTest(content=content):
+        self.assert_equals(content, microformats2.render_content({
+          'content': content,
+        }))
+
   def test_render_content_omits_tags_without_urls(self):
     self.assert_html_equals("""\
 foo
