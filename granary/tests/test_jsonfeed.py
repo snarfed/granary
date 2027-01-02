@@ -90,10 +90,8 @@ class JsonFeedTest(testutil.TestCase):
       'attachments': [{'image': {'url': 'http://pict/ure.jpg'}}],
     }], {})['items'])
 
-  def test_from_as1_ignore_other_attachment_types(self):
-    self.assert_equals([{
-      'content_html': '<p>\n<a class="link" href="http://some/one">\n</a>\n</p>'
-    }], from_as1([{
+  def test_from_as1_other_attachment_types(self):
+    [item] = from_as1([{
       'attachments': [{
         'url': 'http://quoted/tweet',
         'objectType': 'note',
@@ -101,15 +99,44 @@ class JsonFeedTest(testutil.TestCase):
         'url': 'http://some/one',
         'objectType': 'person',
       }],
-    }], {})['items'])
+    }], {})['items']
+    self.assertEqual(['content_html'], list(item.keys()))
+    self.assert_html_equals("""\
+<p>
+<a class="link" href="http://some/one">
+</a>
+</p>
+<blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<data class="p-name" value=""></data>
+<a class="u-url" href="http://quoted/tweet">quoted/tweet</a>
+<div class="">
+</div>
+</article>
+</blockquote>
+""", item['content_html'])
 
-  def test_from_as1_attachment_without_url(self):
-    self.assert_equals([{'content_text': ''}], from_as1([{
+  def test_from_as1_quote_without_url(self):
+    [item] = from_as1([{
+      'content': 'foo',
       'attachments': [{
-        'content': 'foo',
         'objectType': 'note',
+        'content': 'bar',
       }],
-    }], {})['items'])
+    }], {})['items']
+    self.assertEqual(['content_html'], list(item.keys()))
+    self.assert_html_equals("""\
+foo
+<blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
+bar
+</div>
+</article>
+</blockquote>
+""", item['content_html'])
 
   def test_from_as1_image_not_dict(self):
     """

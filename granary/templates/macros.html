@@ -151,7 +151,7 @@ each macro strip whitespace.
 {% set published = maybe_datetime(prop.published, 'dt-published') %}
 {% set link_published = published and prop.url %}
 <article class="{{ (parent_props + (obj.type or []))|join(' ') }}">
-  <span class="p-uid">{{ prop.uid }}</span>
+  <data class="p-uid" value="{{ prop.uid }}"></data>
 {% if prop.summary %}
   <div class="{{ 'e-summary' if prop.summary.html else 'p-summary' }}">{{ value(prop.summary, sanitize=sanitize) }}</div>
 {% endif %}
@@ -167,6 +167,10 @@ each macro strip whitespace.
   {{ hcard(prop.author, ['p-author'], sanitize=sanitize)|indent(2) }}
 {% endif %}
 {% if link_published and not e.has_name %}
+  {{ extra_urls(e.props)|indent(2) }}
+{% elif e.only_url %}
+  <data class="p-name" value=""></data>
+  {{ util.pretty_link(prop.url, attrs={'class': 'u-url'}) }}
   {{ extra_urls(e.props)|indent(2) }}
 {% else %}
   {{ linked_name(e.props, rsvp=prop.rsvp, sanitize=sanitize)|indent(2) }}
@@ -309,6 +313,11 @@ each macro strip whitespace.
 {% if c.tags %}
   {{ tags(c.tags, 'tag') }}
 {% endif %}
+{% for quote in c.quotes %}
+<blockquote>
+{{ render(quote) }}
+</blockquote>
+{% endfor %}
 {% endfilter %}{% endmacro %}
 
 {# AS2 #}

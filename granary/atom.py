@@ -444,8 +444,7 @@ def _prepare_activity(a, reader=True):
                   or obj.get('displayName') or obj.get('content') or 'Untitled')
   a['displayName'] = util.ellipsize(util.parse_html(display_name).get_text(''))
 
-  children = []  # dicts, rendered in _entry.atom
-  image_urls_seen = set()
+  image_urls = []  # rendered in _entry.atom
   image_atts = []
 
   # normalize actors
@@ -454,29 +453,13 @@ def _prepare_activity(a, reader=True):
       elem[field] = as1.get_object(elem, field)
       _prepare_actor(elem[field])
 
-  # normalize attachments, render attached notes/articles
+  # normalize attachments
   attachments = a.get('attachments') or obj.get('attachments') or []
   for att in attachments:
     att['stream'] = util.get_first(att, 'stream')
-    type = as1.object_type(att)
-
-    if type == 'image':
+    if as1.object_type(att) == 'image':
       att['image'] = util.get_first(att, 'image')
       image_atts.append(as1.get_object(att, 'image') or att)
-      continue
-
-    if type in ('note', 'article', 'comment', 'service'):
-      # only render this attachment's images if at least one is new
-      images = set(util.get_urls(att, 'image'))
-      author = att.get('author')
-      children.append({
-        'attachment': att,
-        'author_props': (microformats2.object_to_json(author).get('properties')
-                         if author else None),
-        'render_image': bool(images - image_urls_seen),
-        'reader': reader,
-      })
-      image_urls_seen |= images
 
   # render image(s) that we haven't already seen
   for image in image_atts + as1.get_objects(obj, 'image'):
@@ -490,12 +473,10 @@ def _prepare_activity(a, reader=True):
     img_src_re = re.compile(r"""src *= *['"] *((https?:)?//%s)?%s *['"]""" %
                             (re.escape(parsed.netloc),
                              _encode_ampersands(re.escape(rest))))
-    if (url not in image_urls_seen and
-        not img_src_re.search(obj['rendered_content'])):
-      children.append({'image': url})
-      image_urls_seen.add(url)
+    if url not in image_urls and not img_src_re.search(obj['rendered_content']):
+      image_urls.append(url)
 
-  obj['atom_children'] = children
+  obj['atom_image_urls'] = image_urls
 
   # make sure published and updated are strict RFC 3339 timestamps
   for prop in 'published', 'updated':

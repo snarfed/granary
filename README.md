@@ -336,6 +336,13 @@ _Non-breaking changes:_
   * `create`, `upload_file`: switch media uploads from the deprecated `/api/v1/media` endpoint to `/api/v2/media`, and wait up to a minute for the server to finish processing them. If it doesn't, raise `requests.Timeout`.
 * `Bluesky`, `Mastodon`:
   * `get_activities_response`: when a reply has new replies, also add them to the posts above it in the thread that are in the same response. ([bridgy#1694](https://github.com/snarfed/bridgy/issues/1694), [bridgy#2013](https://github.com/snarfed/bridgy/issues/2013))
+* `atom`, `jsonfeed`, `rss`:
+  * `from_as1`: render attached notes and articles, eg quoted posts, as full sanitized `h-cite`s, including permalink and published date.
+* `microformats2`:
+  * `render_content`: when `render_attachments` is True, include attached notes and articles, eg quoted posts.
+  * HTML rendering: hide `p-uid`, and add link text to posts that only have a URL.
+  * `from_as1`: add `white_space_pre` kwarg.
+  * `from_as1`: for `note` attachments, only use `id` as `url` if it's a web URL.
 * `nostr`:
   * `to_as1`: convert quoted posts, ie `q` tags and `nostr:note...` and `nostr:nevent...` URIs in content, to `note` attachments.
 

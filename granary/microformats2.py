@@ -167,7 +167,7 @@ def _activity_or_object(activity):
 
 
 def from_as1(obj, trim_nulls=True, entry_class='h-entry', default_object_type=None,
-             synthesize_content=True, multiple=False):
+             synthesize_content=True, white_space_pre=True, multiple=False):
   """Converts an ActivityStreams object to microformats2 JSON.
 
   TODO: convert FEP-fffd style proxy links to rel=alternate and rel=canonical links
@@ -184,6 +184,8 @@ def from_as1(obj, trim_nulls=True, entry_class='h-entry', default_object_type=No
       is not present. defaults to None
     synthesize_content (bool): whether to generate synthetic content if the object
       doesn't have its own, eg ``likes this`` or ``shared this``
+    white_space_pre (bool): see :func:`render_content`. Only applies to ``obj``
+      and its attachments, not to other objects inside it.
     multiple (bool): unused, for compatibility with other from_as1 functions
 
   Returns:
@@ -258,8 +260,9 @@ def from_as1(obj, trim_nulls=True, entry_class='h-entry', default_object_type=No
     if mf2_types := AS_ATTACHMENT_TO_MF2_TYPE.get(att_type):
       for att in atts:
         if 'startIndex' not in att:
-          child = object_to_json(att, trim_nulls=False, entry_class=mf2_types)
-          if att_type == 'note' and (id := att.get('id')):
+          child = object_to_json(att, trim_nulls=False, entry_class=mf2_types,
+                                 white_space_pre=white_space_pre)
+          if att_type == 'note' and (id := att.get('id')) and util.is_web(id):
             child['properties']['url'] = [id]
           children.append(child)
 
@@ -310,7 +313,8 @@ def from_as1(obj, trim_nulls=True, entry_class='h-entry', default_object_type=No
   # https://indiewebcamp.com/note#Indieweb_whitespace_thinking
   text = html.unescape(primary.get('content') or '')
   rendered = render_content(primary, include_location=False,
-                            synthesize_content=synthesize_content)
+                            synthesize_content=synthesize_content,
+                            white_space_pre=white_space_pre)
   if '<' in rendered:
     ret['properties']['content'] = [{'value': text, 'html': rendered}]
   else:
@@ -905,6 +909,12 @@ def _prepare_hentry(obj):
   # embedded children of this post
   children += [(child, []) for child in obj.get('children', [])]
 
+  # is there nothing visible to render except a link?
+  only_url = (util.is_web(prop.get('url')) and not children
+              and not get_html(prop.get('content'))
+              and not any(any(props.get(p, [])) for p in (
+                'name', 'summary', 'published', 'photo', 'video', 'audio')))
+
   # location; make sure it's an object
   location = prop.get('location')
   if isinstance(location, str):
@@ -919,6 +929,7 @@ def _prepare_hentry(obj):
     'props': props,
     'prop': prop,
     'has_name': has_name,
+    'only_url': only_url,
     'content_classes': content_classes,
     'links': [(prop, url) for prop in ('in-reply-to', 'tag-of')
               for url in sorted(get_string_urls(props.get(prop, [])))],
@@ -969,9 +980,9 @@ def render_content(obj, include_location=True, synthesize_content=True,
                    white_space_pre=True):
   """Renders the content of an ActivityStreams object as HTML.
 
-  Includes tags, mentions, and non-note/article attachments. (Note/article
-  attachments are converted to mf2 children in object_to_json and then rendered
-  in :func:`json_to_html`.)
+  Includes tags, mentions, and optionally attachments. Attached posts, ie notes
+  and articles, eg quoted posts, are rendered with :func:`json_to_html`, inside
+  ``<blockquote>`` elements.
 
   WARNING: Doesn't sanitize HTML from ``obj``, eg ``content``/``summary``!
 
@@ -981,7 +992,9 @@ def render_content(obj, include_location=True, synthesize_content=True,
     synthesize_content (bool): whether to generate synthetic content if the
       object doesn't have its own, eg ``likes this`` or ``shared this``
     render_attachments (bool): whether to render attachments, eg links,
-      images, audio, and video
+      images, audio, video, and quoted posts. :func:`from_as1` converts attached
+      posts to mf2 children, so this should be False for content that will be
+      rendered along with those.
     render_image (bool): whether to render the object's image(s)
     white_space_pre (bool): whether to wrap in CSS ``white-space: pre``. If False,
       newlines will be converted to ``<br>`` tags instead. Background:
@@ -1068,7 +1081,7 @@ def _prepare_content(obj, synthesize_content=True, render_attachments=False,
   attachments = []
   if render_attachments:
     atts = [a for a in obj.get('attachments', [])
-            if as1.object_type(a) not in ('note', 'article', 'comment')
+            if as1.object_type(a) not in as1.POST_TYPES
             and get_url(a, 'image') not in image_urls]
     attachments = _prepare_attachments(atts + tags.pop('article', []), obj)
 
@@ -1112,11 +1125,20 @@ def _prepare_content(obj, synthesize_content=True, render_attachments=False,
     break
 
   share_attachments = []
-  if render_attachments and obj.get('verb') == 'share':
-    share_attachments = _prepare_attachments([
-      att for att in itertools.chain.from_iterable(
-        o.get('attachments', []) for o in as1.get_objects(obj))
-      if as1.object_type(att) not in ('note', 'article', 'comment')], obj)
+  quotes = []
+  if render_attachments:
+    shared_atts = []
+    if obj.get('verb') == 'share':
+      shared_atts = list(itertools.chain.from_iterable(
+        o.get('attachments', []) for o in as1.get_objects(obj)))
+      share_attachments = _prepare_attachments([
+        att for att in shared_atts
+        if as1.object_type(att) not in as1.POST_TYPES], obj)
+
+    posts = [att for att in obj.get('attachments', []) + shared_atts
+             if as1.object_type(att) in as1.POST_TYPES]
+    quotes = object_to_json({'attachments': posts}, white_space_pre=white_space_pre
+                            ).get('children', [])
 
   loc = obj.get('location')
 
@@ -1132,6 +1154,7 @@ def _prepare_content(obj, synthesize_content=True, render_attachments=False,
     'attachments': attachments,
     'context': context,
     'share_attachments': share_attachments,
+    'quotes': quotes,
     'location': (object_to_json(loc, default_object_type='place')
                  if loc else None),
     'hashtags': tags.pop('hashtag', []),

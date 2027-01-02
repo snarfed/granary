@@ -172,7 +172,7 @@ class Microformats2Test(testutil.TestCase):
   def test_json_to_html_summary(self):
     self.assert_html_equals("""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <div class="e-summary"><b>x</b> y</div>
 <span class="p-name"></span>
 <div class=""></div>
@@ -184,7 +184,7 @@ class Microformats2Test(testutil.TestCase):
 
     self.assert_html_equals("""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <div class="p-summary">x &lt; y</div>
 <span class="p-name"></span>
 <div class=""></div>
@@ -314,7 +314,7 @@ class Microformats2Test(testutil.TestCase):
   def test_object_to_html_note_with_in_reply_to(self):
     self.assert_html_equals("""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <div class="e-content p-name">
 @hey great post
 </div>
@@ -335,7 +335,7 @@ class Microformats2Test(testutil.TestCase):
   def test_object_to_html_article_links_published(self):
     self.assert_html_equals("""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <a href="http://post"><time class="dt-published" datetime="2012-02-22T20:26:41">2012-02-22T20:26:41</time></a>
 <a class="p-name u-url" href="http://post">My title</a>
 <div class="e-content">
@@ -564,6 +564,67 @@ Shared a post by foo
 <p><audio class="u-audio" src="http://aud/io" controls="controls">Your browser does not support the audio tag. <a href="http://aud/io">Click here to listen directly.</a></audio>
 </p>""", out)
 
+  def test_render_content_quotes(self):
+    obj = {
+      'content': 'foo',
+      'attachments': [{
+        'objectType': 'note',
+        'url': 'http://quoted/post',
+        'content': 'bar<script>x()</script>',
+        'author': {'displayName': 'Bob'},
+        'attachments': [{
+          'objectType': 'note',
+          'content': 'baz',
+        }],
+      }, {
+        'objectType': 'service',
+        'displayName': 'my feed',
+        'url': 'http://my/feed',
+      }],
+    }
+    self.assert_equals('foo', microformats2.render_content(obj))
+
+    expected = """\
+<blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<span class="p-author h-card">
+<span class="p-name">Bob</span>
+</span>
+<a class="u-url" href="http://quoted/post">quoted/post</a>
+<div class="e-content p-name">
+bar
+</div>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
+baz
+</div>
+</article>
+</article>
+</blockquote>
+"""
+    self.assert_html_equals(f"""\
+foo
+<p>
+<a class="link" href="http://my/feed">
+<span class="name">my feed</span>
+</a>
+</p>
+{expected}""", microformats2.render_content(obj, render_attachments=True))
+
+    self.assert_html_equals(f"""\
+Shared a post by foo
+<p>
+<a class="link" href="http://my/feed">
+<span class="name">my feed</span>
+</a>
+</p>
+{expected}""", microformats2.render_content({
+      'verb': 'share',
+      'object': obj,
+    }, render_attachments=True))
+
   def test_render_content_unicode_high_code_points(self):
     """Test Unicode high code point chars.
 
@@ -599,7 +660,7 @@ Shared a post by foo
 
     self.assert_html_equals("""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <span class="p-author h-card">
 <span class="p-name">a " b ' c</span>
 <img class="u-photo" src="http://author-img" alt="" />
@@ -620,7 +681,7 @@ Shared a post by foo
     xss = '<b>x</b>"&'
     self.assert_html_equals("""\
 <article class="h-entry">
-<span class="p-uid">&lt;b&gt;x&lt;/b&gt;"&amp;</span>
+<data class="p-uid" value="&lt;b&gt;x&lt;/b&gt;&quot;&amp;"></data>
 <div class="p-summary">&lt;b&gt;x&lt;/b&gt;"&amp;</div>
 <time class="dt-published" datetime="&lt;b&gt;">&lt;b&gt;</time>
 <span class="p-name"><data class="p-rsvp" value="&lt;b&gt;">&lt;b&gt;x&lt;/b&gt;"&amp;</data></span>
@@ -668,7 +729,7 @@ Shared a post by foo
   def test_json_to_html_only_links_web_urls(self):
     self.assert_html_equals("""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <a class="p-name u-url" href="http://ok"></a>
 <div class="">
 </div>
@@ -778,7 +839,7 @@ one two three four five six seven eight nine ten eleven twelve thirteen...
 <head><meta charset="utf-8"></head>
 <body class="">
 <article class="h-entry">
-  <span class="p-uid">tag:example.com,2001:repost</span>
+  <data class="p-uid" value="tag:example.com,2001:repost"></data>
   <div class="e-content">
     Shared <a href="http://orig">a post</a> by
     <span class="h-card">
@@ -787,7 +848,7 @@ one two three four five six seven eight nine ten eleven twelve thirteen...
     foo
   </div>
   <article class="u-repost-of h-cite">
-    <span class="p-uid"></span>
+    <data class="p-uid" value=""></data>
     <span class="p-author h-card">
       <span class="p-name">Alice</span>
     </span>
@@ -916,7 +977,7 @@ foo bar
     html = microformats2.object_to_html(obj)
     self.assert_multiline_in("""\
 <article class="u-quotation-of h-cite">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 
 <a class="p-name u-url" href="http://p">p</a>
 <div class="">
@@ -926,9 +987,10 @@ foo bar
 </article>
 
 <article class="h-cite">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 
-<a class="p-name u-url" href="http://a"></a>
+<data class="p-name" value=""></data>
+<a class="u-url" href="http://a">a</a>
 <div class="">
 
 </div>
@@ -943,6 +1005,21 @@ foo bar
       'type': ['u-quotation-of', 'h-cite'],
       'properties': {
         'uid': ['http://p'],
+        'url': ['http://p'],
+      },
+    }], microformats2.from_as1(obj)['children'])
+
+  def test_attachments_to_children_quote_post_note_non_web_id(self):
+    obj = {'attachments': [{
+      'objectType': 'note',
+      'id': 'nostr:abc',
+      'url': 'http://p',
+    }]}
+
+    self.assert_equals([{
+      'type': ['u-quotation-of', 'h-cite'],
+      'properties': {
+        'uid': ['nostr:abc'],
         'url': ['http://p'],
       },
     }], microformats2.from_as1(obj)['children'])
@@ -1008,10 +1085,26 @@ foo bar
           },
         })['verb'])
 
+  def test_json_to_html_only_url(self):
+    self.assert_html_equals("""\
+<article class="h-entry">
+<data class="p-uid" value="nostr:abc"></data>
+<data class="p-name" value=""></data>
+<a class="u-url" href="http://post">post</a>
+<div class=""></div>
+</article>
+""", microformats2.json_to_html({
+      'type': ['h-entry'],
+      'properties': {
+        'uid': ['nostr:abc'],
+        'url': ['http://post'],
+      },
+    }))
+
   def test_json_to_html_rsvp_interested(self):
     self.assert_html_equals("""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <span class="p-name"><data class="p-rsvp" value="interested">is interested.</data></span>
 <div class="">
 </div>
@@ -1857,7 +1950,7 @@ Shared a post by <span class="h-card">
 <head><meta charset="utf-8"></head>
 <body class="">
 <article class="h-entry">
-  <span class="p-uid">http://localhost:3000/users/ryan#likes/7</span>
+  <data class="p-uid" value="http://localhost:3000/users/ryan#likes/7"></data>
   <span class="p-author h-card">
     <a class="u-url" href="http://localhost:3000/users/ryan">localhost:3000/users/ryan</a>
   </span>

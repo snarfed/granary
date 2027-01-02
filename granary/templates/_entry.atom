@@ -32,17 +32,10 @@
 {% endfor %}
 
 {{ obj.rendered_content|safe }}
-{% for child in obj.atom_children %}
+{% for url in obj.atom_image_urls %}
 <blockquote>
 {% filter encode_ampersands|trim %}
-  {% if child.image %}
-    {{ macros.img(child.image) }}
-  {% else %}
-    {% if child.author_props %}{{ macros.linked_name(child.author_props) }}: {% endif %}
-    {{- macros.content(child.attachment, include_location=child.reader,
-                       render_attachments=True, render_image=child.render_image,
-                       white_space_pre=False) }}
-  {% endif %}
+  {{ macros.img(url) }}
 {% endfilter %}
 
 </blockquote>

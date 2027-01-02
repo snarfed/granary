@@ -41,7 +41,7 @@ class MacrosTest(testutil.TestCase):
   def test_json_to_html_sanitizes_content(self):
     self.assert_html_equals("""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <div class="e-content p-name">
 <b>x</b>
 </div>
@@ -68,7 +68,7 @@ class MacrosTest(testutil.TestCase):
     }
     expected_entry = f"""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <span class="p-author h-card"><span class="p-name">{raw}</span></span>
 <div class="e-content p-name">{raw}</div>
 </article>
@@ -82,7 +82,7 @@ class MacrosTest(testutil.TestCase):
     obj = {'objectType': 'note', 'content': raw}
     self.assert_html_equals(f"""\
 <article class="h-entry">
-<span class="p-uid"></span>
+<data class="p-uid" value=""></data>
 <div class="e-content p-name">{raw}</div>
 </article>
 """, microformats2.object_to_html(obj, sanitize=False))

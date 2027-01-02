@@ -97,7 +97,7 @@ HTML = """\
 <head><meta charset="utf-8"></head>
 <body class="%(body_class)s">%(extra)s
 <article class="h-entry">
-  <span class="p-uid"></span>
+  <data class="p-uid" value=""></data>
 
   <a class="u-url" href="https://perma/link"><time class="dt-published" datetime="2012-03-04T18:20:37+00:00">2012-03-04T18:20:37+00:00</time></a>
 
@@ -108,7 +108,7 @@ foo ☕ bar
 </article>
 
 <article class="h-entry">
-  <span class="p-uid"></span>
+  <data class="p-uid" value=""></data>
 
   <div class="e-content p-name">
 baz baj

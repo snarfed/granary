@@ -213,6 +213,104 @@ The original post]]></description>
     self.assert_multiline_in(
       '<img class="u-photo" src="http://pic/ture.jpeg" alt="" />', got)
 
+  def test_from_as1_quote(self):
+    got = rss.from_as1([{
+      'objectType': 'note',
+      'content': 'foo',
+      'attachments': [{
+        'objectType': 'note',
+        'id': 'tag:quoted',
+        'content': 'bar<script>x()</script>',
+        'url': 'http://quoted/post',
+        'published': '2012-02-22T20:26:41+00:00',
+        'image': ['http://pic'],
+        'author': {
+          'displayName': 'Bob',
+          'url': 'http://bob/',
+          'image': 'http://bob/pic',
+        },
+        'attachments': [{
+          'objectType': 'note',
+          'content': 'baz',
+          'attachments': [{
+            'objectType': 'note',
+            'content': 'biff',
+          }],
+        }],
+      }],
+    }], feed_url='http://this')
+    self.assert_multiline_in("""\
+<description><![CDATA[foo
+<blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value="tag:quoted"></data>
+<a class="u-url" href="http://quoted/post"><time class="dt-published" datetime="2012-02-22T20:26:41+00:00">2012-02-22T20:26:41+00:00</time></a>
+<span class="p-author h-card">
+<a class="p-name u-url" href="http://bob/">Bob</a>
+<img class="u-photo" src="http://bob/pic" alt="" />
+</span>
+<div class="e-content p-name">
+bar
+</div>
+<img class="u-photo" src="http://pic" alt="" />
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
+baz
+</div>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
+biff
+</div>
+</article>
+</article>
+</article>
+</blockquote>]]></description>
+""", got, ignore_blanks=True)
+
+  def test_from_as1_service_attachment(self):
+    got = rss.from_as1([{
+      'objectType': 'note',
+      'content': 'foo',
+      'attachments': [{
+        'objectType': 'service',
+        'displayName': 'my feed',
+        'url': 'http://my/feed',
+      }],
+    }], feed_url='http://this')
+    self.assert_multiline_in("""\
+<description><![CDATA[foo
+<p>
+<a class="link" href="http://my/feed">
+<span class="name">my feed</span>
+</a>
+</p>]]></description>
+""", got, ignore_blanks=True)
+
+  def test_from_as1_quote_only_url(self):
+    got = rss.from_as1([{
+      'objectType': 'note',
+      'content': 'foo',
+      'attachments': [{
+        'objectType': 'note',
+        'id': 'nostr:abc',
+        'url': 'http://quoted/post',
+      }],
+    }], feed_url='http://this')
+    self.assert_multiline_in("""\
+<description><![CDATA[foo
+<blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value="nostr:abc"></data>
+<data class="p-name" value=""></data>
+<a class="u-url" href="http://quoted/post">quoted/post</a>
+<div class="">
+</div>
+</article>
+</blockquote>]]></description>
+""", got, ignore_blanks=True)
+
   def test_hfeed_photo(self):
     got = rss.from_as1([], feed_url='http://this', hfeed={
       'type': ['h-feed'],

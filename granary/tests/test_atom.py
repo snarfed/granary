@@ -501,7 +501,7 @@ class AtomTest(testutil.TestCase):
     self.assertEqual([], [elem.tag for elem in root.iter() if 'xhtml' in elem.tag])
     content = root.find('{http://www.w3.org/2005/Atom}entry/{http://www.w3.org/2005/Atom}content').text
     self.assertIn(f'foo{evil}', content)
-    self.assertIn(f'bar{evil}', content)
+    self.assertIn('bar]]&gt;alert(1)', content)
 
   def test_render_content_as_html(self):
     self.assert_multiline_in(
@@ -611,9 +611,14 @@ original object
     self.assertIn('RT @quoter: comment', out)
     self.assert_multiline_in("""\
 <blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
 quoted text
+</div>
+</article>
 </blockquote>
-""", out)
+""", out, ignore_blanks=True)
     self.assert_multiline_in("""
 <p>
 <video class="u-video" src="http://a/vidjo/1.mov" controls="controls" poster="">Your browser does not support the video tag. <a href="http://a/vidjo/1.mov">Click here to view directly. </a></video>
@@ -653,7 +658,7 @@ quoted text
     }}
 
     out = atom.from_as1([activity], test_twitter.ACTOR, title='my title')
-    self.assert_multiline_in('X <y> http://z?w a&amp;b c&amp;d e&gt;f', out)
+    self.assert_multiline_in('X  http://z?w a&amp;b c&amp;d e&gt;f', out)
     self.assertNotIn('a&b', out)
 
   def test_render_missing_object_type_and_verb(self):
@@ -727,7 +732,6 @@ quoted text
        'author': {
          'displayName': 'Mr. Foo',
          'url': 'http://x/',
-         # image shouldn't be included
          'image': {'url': 'http://x/avatar.jpg'},
        },
       },
@@ -754,25 +758,113 @@ quoted text
 </p>
 
 <blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<a class="u-url" href="http://p">p</a>
+<div class="e-content p-name">
 note content
+</div>
+</article>
 </blockquote>
 
 <blockquote>
-</blockquote>
-
-<blockquote>
-<a class="p-name u-url" href="http://x/">Mr. Foo</a>: article content
-</blockquote>
-
-<blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
 quoted tweet with photo
-<p>
+</div>
 <img class="u-photo" src="http://quote/tweet/pic" alt="" />
-</p>
+</article>
 </blockquote>
 
 <blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
 a comment
+</div>
+</article>
+</blockquote>
+
+<blockquote>
+<article class="h-cite">
+<data class="p-uid" value=""></data>
+<span class="p-author h-card">
+<a class="p-name u-url" href="http://x/">Mr. Foo</a>
+<img class="u-photo" src="http://x/avatar.jpg" alt="" />
+</span>
+<a class="u-url" href="http://a">a</a>
+<div class="e-content p-name">
+article content
+</div>
+</article>
+</blockquote>
+""", got, ignore_blanks=True)
+
+  def test_nested_quotes_newlines(self):
+    got = atom.from_as1([{
+      'objectType': 'note',
+      'content': 'foo',
+      'attachments': [{
+        'objectType': 'note',
+        'content': 'bar\nbar',
+        'attachments': [{
+          'objectType': 'note',
+          'content': 'baz\nbaz',
+          'attachments': [{
+            'objectType': 'note',
+            'content': 'biff\nbiff',
+          }],
+        }],
+      }],
+    }], None)
+    self.assert_multiline_in("""
+foo
+<blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
+bar<br>
+bar
+</div>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
+baz<br>
+baz
+</div>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value=""></data>
+<div class="e-content p-name">
+biff<br>
+biff
+</div>
+</article>
+</article>
+</article>
+</blockquote>
+""", got, ignore_blanks=True)
+
+  def test_quote_only_url(self):
+    got = atom.from_as1([{
+      'objectType': 'note',
+      'content': 'foo',
+      'attachments': [{
+        'objectType': 'note',
+        'id': 'nostr:abc',
+        'url': 'http://quoted/post',
+      }],
+    }], None)
+    self.assert_multiline_in("""
+foo
+<blockquote>
+<article class="u-quotation-of h-cite">
+<data class="p-uid" value="nostr:abc"></data>
+<data class="p-name" value=""></data>
+<a class="u-url" href="http://quoted/post">quoted/post</a>
+<div class="">
+</div>
+</article>
 </blockquote>
 """, got, ignore_blanks=True)
 
