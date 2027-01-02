@@ -24,7 +24,6 @@ from markupsafe import Markup
 from multiformats import CID
 from oauth_dropins import bluesky as oauth_bluesky
 import requests
-from requests_oauth2client import OAuth2AccessTokenAuth, TokenSerializer
 from webutil import util
 
 from . import as1, microformats2
@@ -3245,11 +3244,12 @@ class Bluesky(Source):
     pds_url = auth_entity.pds_url or oauth_bluesky.pds_for_did(auth_entity.key.id())
 
     if auth_entity.dpop_token:
-        oauth_client = oauth_bluesky.oauth_client_for_pds(client_metadata, pds_url)
-        token = TokenSerializer().loads(auth_entity.dpop_token)
-        kwargs.setdefault('auth', OAuth2AccessTokenAuth(client=oauth_client,
-                                                        token=token))
+        client = oauth_bluesky.oauth_client_for_pds(client_metadata, pds_url)
+        # stores refreshed tokens itself
+        kwargs.setdefault('auth', oauth_bluesky.StoredTokenAuth(client, auth_entity))
     else:
+        kwargs.setdefault('session_callback',
+                          oauth_bluesky.make_session_callback(auth_entity))
         kwargs.setdefault('app_password', auth_entity.password)
         if auth_entity.session:
           kwargs.setdefault('access_token', auth_entity.session.get('accessJwt'))
@@ -3259,7 +3259,6 @@ class Bluesky(Source):
       handle=auth_entity.user_display_name(),
       did=auth_entity.key.id(),
       pds_url=pds_url,
-      session_callback=oauth_bluesky.make_session_callback(auth_entity),
       **kwargs,
     )
 

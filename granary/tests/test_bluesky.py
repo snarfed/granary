@@ -16,13 +16,12 @@ from dns.exception import DNSException
 from lexrpc import Client
 from lexrpc.base import AT_URI_RE, ValidationError
 from multiformats import CID
-from oauth_dropins.bluesky import BlueskyAuth
+from oauth_dropins.bluesky import BlueskyAuth, StoredTokenAuth
 import requests
 from requests.auth import HTTPBasicAuth
 from requests_oauth2client import (
   DPoPKey,
   DPoPToken,
-  OAuth2AccessTokenAuth,
   OAuth2Client,
   TokenSerializer,
 )
@@ -7613,8 +7612,11 @@ class BlueskyTest(testutil.TestCase):
     mock_ocp.assert_called_once_with(metadata, 'http://pds.com')
     self.assertEqual('alice.bsky.social', bs.handle)
     self.assertEqual('did:plc:alice', bs.did)
-    self.assertIsInstance(bs.client.requests_kwargs['auth'], OAuth2AccessTokenAuth)
-    self.assertIsNotNone(bs.client.session_callback)
+    got = bs.client.requests_kwargs['auth']
+    self.assertIsInstance(got, StoredTokenAuth)
+    self.assertEqual(auth, got.auth_entity)
+    self.assertEqual(token, got.token)
+    self.assertIsNone(bs.client.session_callback)
 
   @patch.object(util.session, 'get', return_value=requests_response({
     'did': 'did:plc:a',

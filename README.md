@@ -316,6 +316,7 @@ _Breaking changes:_
 
 * Drop support for Python 3.9 and 3.10. Python 3.11 is now the minimum.
 * `Bluesky`:
+  * `from_auth`: for OAuth logins, use `oauth_dropins.bluesky.StoredTokenAuth`, which prevents simultaneous requests from reusing the same refresh token, instead of `session_callback`. Refreshing tokens now requires an ndb context.
   * `get_activities_response`: convert activities' and their objects' `id`s from `at://` URIs to tag URIs, like we already do for replies, likes, and reposts. ([bridgy#1604](https://github.com/snarfed/bridgy/issues/1604))
 * `Mastodon`, `Pixelfed`:
   * `create`, `preview_create`: set status visibility based on audience: `@unlisted` to `unlisted`, `@private` to `direct`, ie a self-DM. For other non-public audiences, and `@private` posts with mention tags, raise `NotImplementedError` instead of posting publicly.
